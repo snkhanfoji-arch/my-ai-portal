@@ -1,0 +1,3079 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RxBridge - Standalone Complete Clinic & Pharmacy Portal</title>
+  
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Google Fonts: Inter for UI, JetBrains Mono for system codes -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- React 18 & ReactDOM 18 CDNs -->
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  
+  <!-- Babel Standalone to compile JSX in runtime -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <!-- Tailwind Custom Directive Setup -->
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'monospace'],
+          },
+          boxShadow: {
+            'xs': '0 1px 2px 0 rgba(0, 0, 0, 0.05)',
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* Styling elements for smooth scroll and custom scrollbars */
+    body {
+      font-family: 'Inter', sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 4px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+    
+    /* Animation effects */
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in {
+      animation: fadeIn 0.25s ease-out forwards;
+    }
+
+    /* Print styles specifically formatted for standard thermal receipt size of 80mm */
+    @media print {
+      body * {
+        visibility: hidden;
+      }
+      #print-area-target, #print-area-target * {
+        visibility: visible;
+      }
+      #print-area-target {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        color: #000 !important;
+        background: #fff !important;
+        font-family: 'Courier New', Courier, monospace !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen">
+
+  <!-- TARGET ROOT DIV -->
+  <div id="react-standalone-root"></div>
+
+  <!-- INLINE REACT CODE COMPILED VIA BABEL -->
+  <script type="text/babel">
+    const { useState, useEffect, useRef, useMemo } = React;
+
+    // SVG Icons Map (Alternative to importing react-lucide to make this 100% self-sustained)
+    const Icons = {
+      Activity: () => (
+        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="lucide-activity"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+      ),
+      Stethoscope: () => (
+        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide-stethoscope"><path d="M4.8 2.3A.3.3 0 1 0 5 2h-.2Z"/><path d="M8.5 2h1a1.5 1.5 0 0 1 1.5 1.5v3.57a5 5 0 1 1-10 0V3.5A1.5 1.5 0 0 1 2.5 2h1"/><path d="M12 6.5h10M12 11h10M12 15.5h10"/><path d="M4.5 15a2.5 2.5 0 0 0 5 0v-4"/><path d="M17.5 18a2.5 2.5 0 0 1-5 0v-4"/></svg>
+      ),
+      Store: () => (
+        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide-store"><path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20"/><path d="M30 7H22"/></svg>
+      ),
+      RefreshCw: () => (
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide-refresh-cw"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M16 3h5v5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 21H3v-5"/></svg>
+      ),
+      Lock: () => (
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+      ),
+      Unlock: () => (
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>
+      ),
+      Calendar: () => (
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg>
+      ),
+      User: () => (
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+      ),
+      CheckCircle: () => (
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></svg>
+      ),
+      Trash: () => (
+        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+      ),
+      Search: () => (
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+      ),
+      AlertCircle: () => (
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg>
+      ),
+      Plus: () => (
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+      ),
+      Printer: () => (
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect width="12" height="8" x="6" y="14" rx="1" ry="1"/><path d="M6 6V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v2"/></svg>
+      ),
+      ChevronRight: () => (
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+      ),
+      Key: () => (
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg>
+      ),
+      Eye: () => (
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0z"/><circle cx="12" cy="12" r="3"/></svg>
+      )
+    };
+
+    const INITIAL_INVENTORY = [
+      { id: "m-1", name: "Paracetamol 500mg", category: "Analgesic", stock: 250, unit: "Tablets", pricePerUnit: 2.50, lowStockAlert: 50, rackLocation: "A-12" },
+      { id: "m-2", name: "Amoxicillin 250mg", category: "Antibiotic", stock: 120, unit: "Capsules", pricePerUnit: 12.00, lowStockAlert: 30, rackLocation: "B-03" },
+      { id: "m-3", name: "Ibuprofen 400mg", category: "NSAID", stock: 180, unit: "Tablets", pricePerUnit: 4.00, lowStockAlert: 40, rackLocation: "A-08" },
+      { id: "m-4", name: "Pantoprazole 40mg", category: "Antacid", stock: 140, unit: "Tablets", pricePerUnit: 8.50, lowStockAlert: 20, rackLocation: "C-01" },
+      { id: "m-5", name: "Cetirizine 10mg", category: "Antihistamine", stock: 300, unit: "Tablets", pricePerUnit: 3.00, lowStockAlert: 50, rackLocation: "D-05" },
+      { id: "m-6", name: "Metformin 500mg", category: "Antidiabetic", stock: 95, unit: "Tablets", pricePerUnit: 5.50, lowStockAlert: 25, rackLocation: "E-02" },
+      { id: "m-7", name: "Salbutamol Inhaler", category: "Bronchodilator", stock: 8, unit: "Inhalers", pricePerUnit: 145.00, lowStockAlert: 10, rackLocation: "F-11" },
+      { id: "m-8", name: "Azithromycin 500mg", category: "Antibiotic", stock: 55, unit: "Tablets", pricePerUnit: 24.00, lowStockAlert: 15, rackLocation: "B-09" },
+      { id: "m-9", name: "Clotrimazole Cream 1%", category: "Antifungal", stock: 40, unit: "Tubes", pricePerUnit: 38.00, lowStockAlert: 10, rackLocation: "G-04" },
+      { id: "m-10", name: "Drotaverine 40mg", category: "Antispasmodic", stock: 110, unit: "Tablets", pricePerUnit: 6.00, lowStockAlert: 20, rackLocation: "A-15" },
+      { id: "m-11", name: "Cough Syrup 100ml", category: "Bronchodilator", stock: 35, unit: "Bottles", pricePerUnit: 85.00, lowStockAlert: 10, rackLocation: "F-15" }
+    ];
+
+    const INITIAL_PRESCRIPTIONS = [
+      {
+        id: "rx-demo-1",
+        token: "RX-EF8C",
+        patientName: "John Doe",
+        patientAge: 42,
+        patientGender: "Male",
+        patientPhone: "9876543210",
+        doctorNotes: "Take medications on time. Avoid cold drinks.",
+        doctorName: "Dr. Alex Mercer (Physician)",
+        clinicName: "Bridge Medical Clinic",
+        items: [
+          { id: "item-1", name: "Paracetamol 500mg", dosage: "1 Tablet", frequency: "Twice daily (BD)", duration: "5 days", instructions: "After food", quantity: 10 },
+          { id: "item-2", name: "Amoxicillin 250mg", dosage: "1 capsule", frequency: "Thrice daily (TD)", duration: "5 days", instructions: "After food", quantity: 15 }
+        ],
+        createdAt: new Date(Date.now() - 30 * 60 * 1000).toISOString(),
+        status: "pending"
+      },
+      {
+        id: "rx-demo-2",
+        token: "GY-3A41",
+        patientName: "Jane Smith",
+        patientAge: 29,
+        patientGender: "Female",
+        patientPhone: "9123456789",
+        doctorNotes: "Routine scan looks great. Maintain folic acid supplements.",
+        doctorName: "Dr. Alex Mercer (Gynecologist)",
+        clinicName: "Bridge Medical Clinic",
+        items: [
+          { id: "item-3", name: "Pantoprazole 40mg", dosage: "1 Tablet", frequency: "Once daily", duration: "7 days", instructions: "Empty stomach in morning", quantity: 7 }
+        ],
+        createdAt: new Date(Date.now() - 100 * 60 * 1000).toISOString(),
+        status: "dispensed",
+        dispensedAt: new Date(Date.now() - 75 * 60 * 1000).toISOString(),
+        totalCost: 59.50
+      }
+    ];
+
+    // Helper to calculate medicine total count based on dosage, frequency, and duration
+    const getCalculatedQuantity = (dosageStr, frequencyStr, durationStr) => {
+      // Check if it is a container-based dose (bottle, tube, cream application, etc.)
+      const lowerDose = (dosageStr || "").toLowerCase();
+      if (lowerDose.includes("bottle") || lowerDose.includes("tube") || lowerDose.includes("cream") || lowerDose.includes("application") || lowerDose.includes("layer") || lowerDose.includes("inhaler")) {
+        const numMatch = lowerDose.match(/(\d+(?:\.\d+)?)/);
+        if (numMatch) {
+          return Math.ceil(parseFloat(numMatch[1])) || 1;
+        }
+        return 1;
+      }
+
+      let dosage = 1;
+      const fracMatch = dosageStr.match(/(\d+)\s*\/\s*(\d+)/);
+      if (fracMatch) {
+        dosage = parseFloat(fracMatch[1]) / parseFloat(fracMatch[2]);
+      } else {
+        const numMatch = dosageStr.match(/(\d+(?:\.\d+)?)/);
+        if (numMatch) {
+          dosage = parseFloat(numMatch[1]);
+        }
+      }
+
+      let freq = 1;
+      const freqLower = frequencyStr.toLowerCase();
+      if (freqLower.includes("once") || freqLower.includes("qd") || freqLower.includes("1 time")) {
+        freq = 1;
+      } else if (freqLower.includes("twice") || freqLower.includes("bd") || freqLower.includes("bid") || freqLower.includes("2 times")) {
+        freq = 2;
+      } else if (freqLower.includes("thrice") || freqLower.includes("td") || freqLower.includes("tid") || freqLower.includes("3 times")) {
+        freq = 3;
+      } else if (freqLower.includes("four") || freqLower.includes("4 times")) {
+        freq = 4;
+      } else {
+        const match = freqLower.match(/(\d+)/);
+        if (match) {
+          freq = parseInt(match[1]) || 1;
+        }
+      }
+
+      let duration = 1;
+      const durMatch = durationStr.match(/(\d+)/);
+      if (durMatch) {
+        duration = parseInt(durMatch[1]) || 1;
+      }
+
+      return Math.ceil(dosage * freq * duration);
+    };
+
+    // Helper to format or pluralize pack units cleanly
+    const getFormattedUnit = (unit, qty) => {
+      if (!unit) return qty === 1 ? 'unit' : 'units';
+      const cleanUnit = unit.trim();
+      if (qty === 1) {
+        if (cleanUnit.toLowerCase() === 'tablets') return 'tablet';
+        if (cleanUnit.toLowerCase() === 'capsules') return 'capsule';
+        if (cleanUnit.toLowerCase() === 'bottles') return 'bottle';
+        if (cleanUnit.toLowerCase() === 'tubes') return 'tube';
+        if (cleanUnit.toLowerCase() === 'inhalers') return 'inhaler';
+        if (cleanUnit.toLowerCase() === 'bottles/syrups') return 'bottle/syrup';
+        if (cleanUnit.toLowerCase() === 'tubes / creams') return 'tube / cream';
+        if (cleanUnit.endsWith('s')) return cleanUnit.slice(0, -1);
+        if (cleanUnit.endsWith('S')) return cleanUnit.slice(0, -1);
+      }
+      return cleanUnit;
+    };
+
+    // Helper to generate quantity options based on pack units for Pharmacy Portal
+    const getPharmacyQuantityOptions = (itemQty, unit = "Tablets") => {
+      const normUnit = (unit || "Tablets").toLowerCase();
+      
+      if (normUnit.includes("bottle") || normUnit.includes("syrup") || normUnit.includes("suspension") || normUnit.includes("liquid")) {
+        const bottleOptions = [1, 2, 3, 4, 5];
+        if (!bottleOptions.includes(itemQty) && typeof itemQty === 'number') {
+          bottleOptions.push(itemQty);
+        }
+        bottleOptions.sort((a, b) => a - b);
+        const opts = bottleOptions.map(num => ({
+          value: num,
+          label: `${num} Bottle${num > 1 ? 's' : ''}`
+        }));
+        opts.push({ value: "custom", label: "✍️ Custom manual entry..." });
+        return opts;
+      } else if (normUnit.includes("tube") || normUnit.includes("cream") || normUnit.includes("ointment") || normUnit.includes("gel")) {
+        const tubeOptions = [1, 2, 3];
+        if (!tubeOptions.includes(itemQty) && typeof itemQty === 'number') {
+          tubeOptions.push(itemQty);
+        }
+        tubeOptions.sort((a, b) => a - b);
+        const opts = tubeOptions.map(num => ({
+          value: num,
+          label: `${num} Tube${num > 1 ? 's' : ''}`
+        }));
+        opts.push({ value: "custom", label: "✍️ Custom manual entry..." });
+        return opts;
+      } else if (normUnit.includes("inhaler")) {
+        const inhalerOptions = [1, 2, 3];
+        if (!inhalerOptions.includes(itemQty) && typeof itemQty === 'number') {
+          inhalerOptions.push(itemQty);
+        }
+        inhalerOptions.sort((a, b) => a - b);
+        const opts = inhalerOptions.map(num => ({
+          value: num,
+          label: `${num} Inhaler${num > 1 ? 's' : ''}`
+        }));
+        opts.push({ value: "custom", label: "✍️ Custom manual entry..." });
+        return opts;
+      } else {
+        // Tablets / Capsules / others
+        const unitSingle = normUnit.includes("capsule") ? "Capsule" : "Tablet";
+        const unitPlural = normUnit.includes("capsule") ? "Capsules" : "Tablets";
+        
+        // Include 1 as option
+        let numbers = [1, 5, 10, 15, 20, 30, 40, 50, 60, 100];
+        if (!numbers.includes(itemQty) && itemQty > 0 && typeof itemQty === 'number') {
+          numbers.push(itemQty);
+        }
+        // sort numerical order
+        numbers.sort((a, b) => a - b);
+        
+        const opts = numbers.map(num => {
+          let label = `${num} ${num === 1 ? unitSingle : unitPlural}`;
+          if (num % 10 === 0) {
+            const packCount = num / 10;
+            label += ` (${packCount} Strip${packCount > 1 ? 's' : ''} / Pack${packCount > 1 ? 's' : ''})`;
+          } else if (num === 5) {
+            label += ` (0.5 Strip / Pack)`;
+          }
+          return { value: num, label };
+        });
+        opts.push({ value: "custom", label: "✍️ Custom manual entry..." });
+        return opts;
+      }
+    };
+
+    // Helper to detect medicine type (tablet, syrup, inhaler, cream, etc.) and appropriate dosage unit
+    const detectMedType = (medicineName, inventoryList = []) => {
+      const nameLower = (medicineName || "").toLowerCase();
+      
+      // Try to look up in inventory database first
+      const matched = Array.isArray(inventoryList) 
+        ? inventoryList.find(m => m.name.toLowerCase().trim() === nameLower.trim())
+        : null;
+
+      let unit = "Tablet";
+      let type = "tablet"; // Choices: 'tablet', 'syrup', 'inhaler', 'cream', 'other'
+
+      if (matched) {
+        const matchUnit = (matched.unit || "").toLowerCase();
+        if (matchUnit.includes('tablet')) {
+          unit = "Tablet";
+          type = "tablet";
+        } else if (matchUnit.includes('capsule')) {
+          unit = "Capsule";
+          type = "tablet";
+        } else if (matchUnit.includes('syrup') || matchUnit.includes('suspension') || matchUnit.includes('bottle') || matchUnit.includes('liquid') || matchUnit.includes('ml')) {
+          unit = matchUnit.includes('bottle') ? "Bottles" : "ml";
+          type = "syrup";
+        } else if (matchUnit.includes('inhaler')) {
+          unit = "Puff";
+          type = "inhaler";
+        } else if (matchUnit.includes('tube') || matchUnit.includes('cream') || matchUnit.includes('ointment') || matchUnit.includes('gel')) {
+          unit = "Application";
+          type = "cream";
+        } else {
+          unit = matched.unit || "Tablet";
+          type = "other";
+        }
+      }
+
+      // If we don't have a database match or the unit didn't give a definitive answer, check name keywords
+      if (!matched || type === 'tablet' && unit === 'Tablet') {
+        if (nameLower.includes('syrup') || nameLower.includes('suspension') || nameLower.includes('susp') || nameLower.includes('liquid') || nameLower.includes('drops') || nameLower.includes('drops') || nameLower.includes('oral') || nameLower.includes('soln') || nameLower.includes('solution') || nameLower.includes('elixir')) {
+          unit = "ml";
+          type = "syrup";
+        } else if (nameLower.includes('capsule') || nameLower.includes('cap') || nameLower.includes('softgel')) {
+          unit = "Capsule";
+          type = "tablet";
+        } else if (nameLower.includes('inhaler') || nameLower.includes('spray') || nameLower.includes('aerosol') || nameLower.includes('rotacap')) {
+          unit = "Puff";
+          type = "inhaler";
+        } else if (nameLower.includes('cream') || nameLower.includes('ointment') || nameLower.includes('gel') || nameLower.includes('tube') || nameLower.includes('paste') || nameLower.includes('lotion')) {
+          unit = "Application";
+          type = "cream";
+        } else if (nameLower.includes('tablet') || nameLower.includes('tab')) {
+          unit = "Tablet";
+          type = "tablet";
+        }
+      }
+
+      return { type, unit };
+    };
+
+    function App() {
+      const [activeRole, setActiveRole] = useState('doctor');
+      const [isAuthenticated, setIsAuthenticated] = useState(false);
+      const [passwordInput, setPasswordInput] = useState('');
+      const [authError, setAuthError] = useState('');
+
+      // Core synced state variables
+      const [settings, setSettings] = useState(() => {
+        const local = localStorage.getItem('stand_settings');
+        return local ? JSON.parse(local) : {
+          clinicName: "Bridge Medical Clinic",
+          doctorName: "Dr. Alex Mercer",
+          appPasswordPin: "rxstore",
+          doctorSpecialty: "Physician (General Medicine)"
+        };
+      });
+
+      const [prescriptions, setPrescriptions] = useState(() => {
+        const local = localStorage.getItem('stand_prescriptions');
+        return local ? JSON.parse(local) : INITIAL_PRESCRIPTIONS;
+      });
+
+      const [inventory, setInventory] = useState(() => {
+        const local = localStorage.getItem('stand_inventory');
+        return local ? JSON.parse(local) : INITIAL_INVENTORY;
+      });
+
+      // Synchronize changes to LocalStorage
+      useEffect(() => {
+        localStorage.setItem('stand_settings', JSON.stringify(settings));
+      }, [settings]);
+
+      useEffect(() => {
+        localStorage.setItem('stand_prescriptions', JSON.stringify(prescriptions));
+      }, [prescriptions]);
+
+      useEffect(() => {
+        localStorage.setItem('stand_inventory', JSON.stringify(inventory));
+      }, [inventory]);
+
+      // Pharmacist authentication trigger
+      const handleAuthSubmit = (e) => {
+        e.preventDefault();
+        if (passwordInput === settings.appPasswordPin) {
+          setIsAuthenticated(true);
+          setAuthError('');
+          setPasswordInput('');
+        } else {
+          setAuthError('Incorrect Security PIN. Please try again.');
+        }
+      };
+
+      const handleLockStore = () => {
+        setIsAuthenticated(false);
+        setActiveRole('doctor');
+      };
+
+      // Today aggregate computations
+      const todayString = new Date().toDateString();
+      const todayRxs = prescriptions.filter(p => new Date(p.createdAt || Date.now()).toDateString() === todayString);
+      const stats = {
+        total: todayRxs.length,
+        pending: todayRxs.filter(p => p.status === 'pending').length,
+        dispensed: todayRxs.filter(p => p.status === 'dispensed').length
+      };
+
+      return (
+        <div className="flex flex-col min-h-screen">
+          
+          {/* TOP GLOBAL HEADER */}
+          <header className="bg-white border-b border-slate-200 px-6 py-4 flex items-center justify-between sticky top-0 z-40 shadow-xs">
+            <div className="flex items-center gap-2.5">
+              <div className="bg-indigo-600 text-white p-2.5 rounded-xl shadow-md flex items-center justify-center">
+                <Icons.Activity />
+              </div>
+              <div>
+                <h1 className="text-sm md:text-md font-black text-slate-800 tracking-tight leading-tight">
+                  {settings.clinicName}
+                </h1>
+                <p className="text-[10px] text-indigo-600 font-bold tracking-wide mt-0.5 flex items-center gap-1">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block animate-ping"></span>
+                  {settings.doctorName} • {settings.doctorSpecialty}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <div className="text-right hidden sm:block">
+                <span className="text-emerald-700 bg-emerald-50 text-[10px] font-bold px-2 py-0.5 rounded">Local Storage Connected</span>
+                <p className="text-[8px] text-slate-400 mt-0.5 font-mono">Running Standalone Single File</p>
+              </div>
+            </div>
+          </header>
+
+          {/* SECONDARY NAVIGATION CONTROLLER */}
+          <div className="max-w-7xl mx-auto w-full px-6 pt-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+            <div>
+              <h2 className="text-lg md:text-xl font-black text-slate-850 leading-tight">
+                Seamless Prescribing & Dispensing Bridge
+              </h2>
+              <p className="text-xs text-slate-500 font-medium">
+                No papers, no delays. Instant digital transmission from clinician desk to billing checkout register.
+              </p>
+            </div>
+
+            {/* TAB INTERFACE SWITCHER */}
+            <div className="bg-white p-1 rounded-xl border border-slate-200 inline-flex self-start gap-1">
+              <button
+                onClick={() => setActiveRole('doctor')}
+                className={`px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                  activeRole === 'doctor' 
+                    ? 'bg-indigo-600 text-white shadow-sm' 
+                    : 'text-slate-600 hover:text-indigo-600'
+                }`}
+              >
+                <Icons.Stethoscope /> Physician Desk
+              </button>
+
+              <button
+                onClick={() => setActiveRole('pharmacist')}
+                className={`px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                  activeRole === 'pharmacist' 
+                    ? 'bg-rose-600 text-white shadow-sm' 
+                    : 'text-slate-600 hover:text-rose-600'
+                }`}
+              >
+                <Icons.Store /> 
+                Store Register {isAuthenticated ? '(Unlocked)' : '(Locked)'}
+              </button>
+            </div>
+          </div>
+
+          {/* ACTIVE CONTENT VIEW */}
+          <main className="flex-1 py-4 flex flex-col max-w-7xl mx-auto w-full px-6 gap-6">
+            
+            {/* STATS COUNTING BOARD */}
+            <div className="bg-white border border-slate-200/60 rounded-2xl p-5 grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
+              <div className="md:col-span-4 space-y-1.5 border-r border-slate-100 pr-4">
+                <div className="flex items-center gap-2">
+                  <span className="p-1.5 bg-indigo-50 text-indigo-600 rounded-lg shrink-0">
+                    <Icons.Calendar />
+                  </span>
+                  <div>
+                    <p className="text-[10px] uppercase tracking-wider font-extrabold text-slate-400">Clinic Traffic Today</p>
+                    <h4 className="text-xs font-black text-slate-700 leading-tight">
+                      {new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}
+                    </h4>
+                  </div>
+                </div>
+                <p className="text-[10px] text-slate-450 leading-relaxed">Direct digital ledger. Check status counters update automatically.</p>
+              </div>
+
+              <div className="md:col-span-8 grid grid-cols-3 gap-3">
+                <div className="bg-indigo-50/50 rounded-xl p-3 border border-indigo-100 relative overflow-hidden">
+                  <p className="text-[10px] font-bold text-indigo-600 uppercase tracking-wider">Patients Today</p>
+                  <p className="text-lg md:text-xl font-black text-indigo-805 tracking-tight mt-0.5">
+                    {stats.total} <span className="text-[10px] font-bold text-indigo-400 font-sans">consults</span>
+                  </p>
+                </div>
+
+                <div className="bg-amber-50/50 rounded-xl p-3 border border-amber-100 relative overflow-hidden">
+                  <p className="text-[10px] font-bold text-amber-600/85 uppercase tracking-wider">Pharmacy Queue</p>
+                  <p className="text-lg md:text-xl font-black text-amber-705 tracking-tight mt-0.5">
+                    {stats.pending} <span className="text-[10px] font-bold text-amber-400 font-sans">pending</span>
+                  </p>
+                </div>
+
+                <div className="bg-emerald-50/50 rounded-xl p-3 border border-emerald-100 relative overflow-hidden">
+                  <p className="text-[10px] font-bold text-emerald-600/85 uppercase tracking-wider">Dispensed Bills</p>
+                  <p className="text-lg md:text-xl font-black text-emerald-705 tracking-tight mt-0.5">
+                    {stats.dispensed} <span className="text-[10px] font-bold text-emerald-400 font-sans">completed</span>
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {activeRole === 'doctor' ? (
+              <DoctorPortal 
+                inventory={inventory} 
+                settings={settings} 
+                onSaveSettings={setSettings}
+                onSubmitPrescription={(newRx) => setPrescriptions([newRx, ...prescriptions])} 
+              />
+            ) : (
+              <div>
+                {!isAuthenticated ? (
+                  <div className="max-w-md mx-auto my-12">
+                    <div className="bg-slate-900 border border-slate-800 text-white rounded-2xl shadow-xl p-6 space-y-5 text-center relative overflow-hidden">
+                      <div className="w-12 h-12 bg-rose-950/40 border border-rose-900/60 text-rose-500 rounded-full flex items-center justify-center mx-auto">
+                        <Icons.Lock />
+                      </div>
+                      <div>
+                        <h3 className="text-md font-bold">Pharmacist Storage Locked</h3>
+                        <p className="text-xs text-slate-300 mt-1 leading-relaxed">
+                          Secure medicine directory editing, Walk-in direct sales registers, and pricing checkout points are password protected.
+                        </p>
+                      </div>
+
+                      <form onSubmit={handleAuthSubmit} className="space-y-4">
+                        {authError && (
+                          <div className="bg-rose-950/40 border border-rose-900/40 text-rose-300 rounded-xl p-2.5 text-xs text-left flex items-center gap-2">
+                            <Icons.AlertCircle />
+                            <span className="font-semibold">{authError}</span>
+                          </div>
+                        )}
+
+                        <div className="text-left space-y-1">
+                          <label className="text-[10px] uppercase font-bold tracking-wider text-slate-400 block">System Register Password PIN</label>
+                          <input
+                            type="password"
+                            required
+                            placeholder="Enter checkout PIN..."
+                            value={passwordInput}
+                            onChange={(e) => setPasswordInput(e.target.value)}
+                            className="w-full bg-slate-950 border border-slate-800 focus:outline-none focus:ring-2 focus:ring-rose-500 py-2 rounded-xl text-center font-mono tracking-widest text-sm text-white"
+                          />
+                        </div>
+
+                        <button
+                          type="submit"
+                          className="w-full py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-xl flex items-center justify-center gap-1 cursor-pointer transition-colors"
+                        >
+                          <Icons.Unlock /> Unlock Register Desk
+                        </button>
+                      </form>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="space-y-6">
+                    <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+                      <div className="flex items-center gap-2">
+                        <span className="w-2.5 h-2.5 bg-emerald-500 rounded-full inline-block"></span>
+                        <div>
+                          <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Unlocked Pharmacy Registry</p>
+                          <h3 className="text-xs font-black text-slate-800 leading-none">Register Counters & Bill Printing</h3>
+                        </div>
+                      </div>
+
+                      <button
+                        onClick={handleLockStore}
+                        className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-lg text-xs font-semibold flex items-center gap-1 cursor-pointer transition-colors"
+                      >
+                        <Icons.Lock /> Lock Store Counters
+                      </button>
+                    </div>
+
+                    <PharmacyPortal 
+                      prescriptions={prescriptions}
+                      inventory={inventory}
+                      settings={settings}
+                      onUpdatePrescriptions={setPrescriptions}
+                      onUpdateInventory={setInventory}
+                      onSaveSettings={setSettings}
+                    />
+                  </div>
+                )}
+              </div>
+            )}
+          </main>
+
+          {/* GLOBAL FOOTER */}
+          <footer className="bg-white border-t border-slate-200 py-4 px-6 text-center text-[11px] text-slate-400 font-mono mt-8">
+            <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
+              <p>© 2026 Digital Prescription Bridge • Complete Standalone Application Sandbox</p>
+              <div className="flex items-center gap-1.5 text-[10px]">
+                <span className="w-2 h-2 bg-emerald-500 rounded-full inline-block"></span>
+                <span className="text-slate-500 font-extrabold uppercase">Dynamic Print Drivers Engaged</span>
+              </div>
+            </div>
+          </footer>
+
+        </div>
+      );
+    }
+
+    // ===================================
+    // PHYSICIAN/DOCTOR PORTAL COMPONENT
+    // ===================================
+    function DoctorPortal({ inventory, settings, onSaveSettings, onSubmitPrescription }) {
+      
+      // Local settings editor
+      const [editClinic, setEditClinic] = useState(settings.clinicName);
+      const [editDoctor, setEditDoctor] = useState(settings.doctorName);
+      const [editSpecialty, setEditSpecialty] = useState(settings.doctorSpecialty);
+      const [successMessage, setSuccessMessage] = useState('');
+
+      // Active form state variables
+      const [patientName, setPatientName] = useState('');
+      const [patientAge, setPatientAge] = useState('');
+      const [patientGender, setPatientGender] = useState('Male');
+      const [patientPhone, setPatientPhone] = useState('');
+      const [doctorNotes, setDoctorNotes] = useState('');
+
+      // Composition form
+      const [itemName, setItemName] = useState('');
+      const [itemDosage, setItemDosage] = useState('1 Tablet');
+      const [itemFrequency, setItemFrequency] = useState('Once daily');
+      const [itemDuration, setItemDuration] = useState('5 days');
+      const [itemInstructions, setItemInstructions] = useState('After food');
+      const [itemCustomNotes, setItemCustomNotes] = useState('');
+      const [itemQuantity, setItemQuantity] = useState(5); // default calculated: 1 Tablet * Once daily (1) * 5 days = 5
+      
+      // Auto-fetch medicine dosage type/quantity per time state
+      const [customDosageQty, setCustomDosageQty] = useState('1'); // e.g., '1', '1/2', '5', 'Thin layer'
+      const [manualDosageText, setManualDosageText] = useState(''); // fallback manual entry text
+      const [medUnitType, setMedUnitType] = useState('tablet'); // 'tablet', 'syrup', 'inhaler', 'cream', 'other'
+      const [medUnitLabel, setMedUnitLabel] = useState('Tablet'); // e.g., 'Tablet', 'Capsule', 'ml', 'Puff', etc.
+
+      const [prescriptionItems, setPrescriptionItems] = useState([]);
+      const [searchQuery, setSearchQuery] = useState('');
+      const [showDropdown, setShowDropdown] = useState(false);
+
+      const [formError, setFormError] = useState('');
+      const [formSuccess, setFormSuccess] = useState('');
+      const [generatedToken, setGeneratedToken] = useState('');
+
+      // 1. Effect to auto-detect medicine format type & provide standard dosage defaults
+      useEffect(() => {
+        if (!itemName.trim()) {
+          setMedUnitType('tablet');
+          setMedUnitLabel('Tablet');
+          setCustomDosageQty('1');
+          setManualDosageText('');
+          return;
+        }
+
+        const { type, unit } = detectMedType(itemName, inventory);
+        setMedUnitType(type);
+        setMedUnitLabel(unit);
+
+        // Set matching standard starting amounts based on format type
+        let defaultQty = '1';
+        if (type === 'syrup') {
+          defaultQty = unit.toLowerCase().includes('bottle') ? '1 bottle' : '5'; // default 1 bottle or 5ml
+        } else if (type === 'tablet') {
+          defaultQty = '1'; // default 1 Tablet/Capsule
+        } else if (type === 'inhaler') {
+          defaultQty = '1'; // default 1 Puff
+        } else if (type === 'cream') {
+          defaultQty = 'Thin layer'; // default cream application text
+        } else {
+          defaultQty = '1';
+        }
+
+        setCustomDosageQty(defaultQty);
+        setManualDosageText('');
+      }, [itemName, inventory]);
+
+      // 2. Effect to dynamically compose raw dosage string representation
+      useEffect(() => {
+        if (customDosageQty === 'custom') {
+          setItemDosage(manualDosageText || '1 Unit');
+        } else if (medUnitType === 'cream') {
+          setItemDosage(customDosageQty);
+        } else if (medUnitType === 'other') {
+          setItemDosage(`${customDosageQty} ${medUnitLabel}`);
+        } else {
+          // Manage pluralization tags gracefully
+          let label = medUnitLabel;
+          if (parseFloat(customDosageQty) > 1) {
+            if (medUnitLabel.toLowerCase() === 'tablet') label = 'Tablets';
+            if (medUnitLabel.toLowerCase() === 'capsule') label = 'Capsules';
+            if (medUnitLabel.toLowerCase() === 'puff') label = 'Puffs';
+          } else {
+            if (medUnitLabel.toLowerCase() === 'tablets') label = 'Tablet';
+            if (medUnitLabel.toLowerCase() === 'capsules') label = 'Capsule';
+            if (medUnitLabel.toLowerCase() === 'puffs') label = 'Puff';
+          }
+          setItemDosage(`${customDosageQty} ${label}`);
+        }
+      }, [customDosageQty, manualDosageText, medUnitType, medUnitLabel]);
+
+      // 3. Effect to keep itemQuantity updated automatically on final formula change
+      useEffect(() => {
+        const calculated = getCalculatedQuantity(itemDosage, itemFrequency, itemDuration);
+        setItemQuantity(calculated > 0 ? calculated : 1);
+      }, [itemDosage, itemFrequency, itemDuration]);
+
+      const autocompleteList = useMemo(() => {
+        if (!searchQuery) return [];
+        return inventory.filter(med => med.name.toLowerCase().includes(searchQuery.toLowerCase()));
+      }, [inventory, searchQuery]);
+
+      const handleAddMedItem = (e) => {
+        e.preventDefault();
+        if (!itemName.trim()) return;
+
+        const newItem = {
+          id: 'item-' + Date.now(),
+          name: itemName.trim(),
+          dosage: itemDosage,
+          frequency: itemFrequency,
+          duration: itemDuration,
+          instructions: itemCustomNotes.trim() ? `${itemInstructions} • ${itemCustomNotes.trim()}` : itemInstructions,
+          quantity: itemQuantity > 0 ? itemQuantity : 1
+        };
+
+        setPrescriptionItems([...prescriptionItems, newItem]);
+        setItemName('');
+        setSearchQuery('');
+        setItemInstructions('After food');
+        setItemCustomNotes('');
+        setItemQuantity(1);
+      };
+
+      const handleRemoveMedItem = (id) => {
+        setPrescriptionItems(prescriptionItems.filter(item => item.id !== id));
+      };
+
+      const handleSaveSettings = () => {
+        onSaveSettings({
+          ...settings,
+          clinicName: editClinic,
+          doctorName: editDoctor,
+          doctorSpecialty: editSpecialty
+        });
+        setSuccessMessage('Physician settings updated!');
+        setTimeout(() => setSuccessMessage(''), 3000);
+      };
+
+      const handleSubmitRx = (e) => {
+        e.preventDefault();
+        setFormError('');
+        setFormSuccess('');
+
+        if (!patientName.trim()) {
+          setFormError('Patient full name is required!');
+          return;
+        }
+        if (!patientAge || isNaN(Number(patientAge))) {
+          setFormError('Provide a numeric patient age!');
+          return;
+        }
+        if (prescriptionItems.length === 0) {
+          setFormError('Formula checklist is empty! Compose at least 1 drug.');
+          return;
+        }
+
+        const baseToken = Math.random().toString(36).substring(2, 6).toUpperCase();
+        const token = (editSpecialty.toLowerCase().includes('gynae') ? 'GY' : 'RX') + '-' + baseToken;
+
+        const newRx = {
+          id: 'rx-' + Date.now(),
+          token,
+          patientName,
+          patientAge: parseInt(patientAge),
+          patientGender,
+          patientPhone,
+          doctorNotes,
+          doctorName: `${editDoctor} (${editSpecialty})`,
+          clinicName: editClinic,
+          items: prescriptionItems,
+          createdAt: new Date().toISOString(),
+          status: 'pending'
+        };
+
+        onSubmitPrescription(newRx);
+        setGeneratedToken(token);
+        setFormSuccess('Prescription submitted successfully!');
+
+        // Reset patient details
+        setPatientName('');
+        setPatientAge('');
+        setPatientPhone('');
+        setDoctorNotes('');
+        setPrescriptionItems([]);
+      };
+
+      // Generate select dropdown list of quantities based on detected formulation formats
+      const getQtyOptions = (type, unit) => {
+        const uLabel = unit || 'Tablet';
+        const isSelectedCapsule = uLabel.toLowerCase().includes('capsule');
+        const defaultTabletLabel = isSelectedCapsule ? 'Capsule' : 'Tablet';
+        const defaultTabletsLabel = isSelectedCapsule ? 'Capsules' : 'Tablets';
+
+        switch(type) {
+          case 'tablet':
+            return [
+              { value: "1/4", label: `1/4 (Quarter) ${defaultTabletLabel}` },
+              { value: "1/2", label: `1/2 (Half) ${defaultTabletLabel}` },
+              { value: "1", label: `1 (One) ${defaultTabletLabel}` },
+              { value: "1.5", label: `1.5 ${defaultTabletsLabel}` },
+              { value: "2", label: `2 ${defaultTabletsLabel}` },
+              { value: "3", label: `3 ${defaultTabletsLabel}` },
+              { value: "4", label: `4 ${defaultTabletsLabel}` },
+              { value: "custom", label: "✍️ Custom manual entry..." }
+            ];
+          case 'syrup':
+            if (uLabel.toLowerCase().includes('bottle')) {
+              return [
+                { value: "1 bottle", label: "1 Bottle" },
+                { value: "2 bottles", label: "2 Bottles" },
+                { value: "3 bottles", label: "3 Bottles" },
+                { value: "custom", label: "✍️ Custom manual entry..." }
+              ];
+            }
+            return [
+              { value: "1.25", label: "1.25 ml" },
+              { value: "2.5", label: "2.5 ml" },
+              { value: "5", label: "5 ml (1 tsp)" },
+              { value: "7.5", label: "7.5 ml" },
+              { value: "10", label: "10 ml (2 tsp / 1 tbsp)" },
+              { value: "15", label: "15 ml" },
+              { value: "20", label: "20 ml" },
+              { value: "custom", label: "✍️ Custom manual entry..." }
+            ];
+          case 'inhaler':
+            return [
+              { value: "1", label: "1 Puff" },
+              { value: "2", label: "2 Puffs" },
+              { value: "3", label: "3 Puffs" },
+              { value: "4", label: "4 Puffs" },
+              { value: "custom", label: "✍️ Custom manual entry..." }
+            ];
+          case 'cream':
+            return [
+              { value: "Thin layer", label: "Apply thin layer" },
+              { value: "Thick layer", label: "Apply thick layer" },
+              { value: "As directed", label: "Apply as directed" },
+              { value: "custom", label: "✍️ Custom manual entry..." }
+            ];
+          default:
+            const singleU = uLabel.endsWith('s') ? uLabel.slice(0, -1) : uLabel;
+            const pluralU = uLabel.endsWith('s') ? uLabel : uLabel + 's';
+            return [
+              { value: "1", label: `1 ${singleU}` },
+              { value: "2", label: `2 ${pluralU}` },
+              { value: "3", label: `3 ${pluralU}` },
+              { value: "4", label: `4 ${pluralU}` },
+              { value: "custom", label: "✍️ Custom manual entry..." }
+            ];
+        }
+      };
+
+      return (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          
+          {/* PHYSICIAN COMPOSITION COLUMN */}
+          <div className="lg:col-span-8 bg-white rounded-2xl border border-slate-200 p-6 space-y-6">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h3 className="text-sm font-black text-slate-800 flex items-center gap-1.5">
+                <Icons.Stethoscope /> New Digital Prescription Slip
+              </h3>
+              <span className="text-[10px] bg-indigo-50 text-indigo-700 px-2.5 py-0.5 rounded-full font-bold">Real-time Wireless Link</span>
+            </div>
+
+            {formError && (
+              <div className="bg-rose-50 border border-rose-100 text-rose-700 p-3 rounded-xl text-xs font-semibold flex items-center gap-2">
+                <Icons.AlertCircle /> <span>{formError}</span>
+              </div>
+            )}
+
+            {formSuccess && (
+              <div className="bg-emerald-50 border border-emerald-100 text-emerald-800 p-4 rounded-xl text-xs space-y-1.5">
+                <p className="font-extrabold flex items-center gap-2">
+                  <Icons.CheckCircle /> Prescription Beam Completed!
+                </p>
+                <p className="text-slate-600 font-semibold">
+                  Ticket <strong className="font-mono bg-white px-2 py-0.5 border border-emerald-200 text-emerald-800 rounded">{generatedToken}</strong> was uploaded. Patients can claim checkout immediately.
+                </p>
+              </div>
+            )}
+
+            <form onSubmit={handleSubmitRx} className="space-y-6">
+              
+              {/* Demographics */}
+              <div className="space-y-3">
+                <p className="text-[10px] uppercase tracking-wider font-extrabold text-slate-400">1. Patient Profile Details</p>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div className="sm:col-span-1.5">
+                    <label className="block text-[10px] font-bold text-slate-500 mb-1">Patient Name *</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. Richard Hendricks"
+                      value={patientName}
+                      onChange={(e) => setPatientName(e.target.value)}
+                      className="w-full px-3 py-1.5 border border-slate-200 rounded-lg text-xs font-medium"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-500 mb-1">Age *</label>
+                    <input
+                      type="number"
+                      required
+                      min="1"
+                      placeholder="e.g. 33"
+                      value={patientAge}
+                      onChange={(e) => setPatientAge(e.target.value)}
+                      className="w-full px-3 py-1.5 border border-slate-200 rounded-lg text-xs text-center"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-500 mb-1">Gender</label>
+                    <select
+                      value={patientGender}
+                      onChange={(e) => setPatientGender(e.target.value)}
+                      className="w-full px-3 py-1.5 border border-slate-200 rounded-lg text-xs bg-white"
+                    >
+                      <option value="Male">Male</option>
+                      <option value="Female">Female</option>
+                      <option value="Other">Other</option>
+                    </select>
+                  </div>
+                </div>
+                
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-500 mb-1">Phone Number (Optional)</label>
+                    <input
+                      type="text"
+                      placeholder="e.g. 98765 12345"
+                      value={patientPhone}
+                      onChange={(e) => setPatientPhone(e.target.value)}
+                      className="w-full px-3 py-1.5 border border-slate-200 rounded-lg text-xs font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-500 mb-1">Doctor Diagnosis / Notes</label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Season acute throat infection"
+                      value={doctorNotes}
+                      onChange={(e) => setDoctorNotes(e.target.value)}
+                      className="w-full px-3 py-1.5 border border-slate-200 rounded-lg text-xs"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <hr className="border-slate-100" />
+
+              {/* Medicine Autocomplete and compounding and assembling */}
+              <div className="space-y-3">
+                <p className="text-[10px] uppercase tracking-wider font-extrabold text-slate-400">2. Assemble Formulation Item</p>
+                
+                <div className="relative">
+                  <label className="block text-[10px] font-bold text-slate-500 mb-1">Search Database Medicine *</label>
+                  <div className="relative">
+                    <span className="absolute left-3 top-2.5 text-slate-400"><Icons.Search /></span>
+                    <input
+                      type="text"
+                      placeholder="Type name (e.g. Amoxicillin, Cetirizine)..."
+                      value={itemName}
+                      onChange={(e) => {
+                        setItemName(e.target.value);
+                        setSearchQuery(e.target.value);
+                        setShowDropdown(true);
+                      }}
+                      onFocus={() => setShowDropdown(true)}
+                      className="w-full pl-9 pr-3 py-2 border border-slate-200 rounded-lg text-xs font-bold text-slate-800"
+                    />
+                  </div>
+
+                  {showDropdown && autocompleteList.length > 0 && (
+                    <div className="absolute left-0 right-0 max-h-48 overflow-y-auto bg-white border border-slate-250 mt-1 rounded-xl shadow-lg z-50 divide-y divide-slate-100 custom-scrollbar">
+                      {autocompleteList.map(med => (
+                        <button
+                          key={med.id}
+                          type="button"
+                          onClick={() => {
+                            setItemName(med.name);
+                            setShowDropdown(false);
+                            // Auto-fill typical defaults
+                            if (med.name.toLowerCase().includes("syrup") || med.unit.toLowerCase() === "bottles") {
+                              setCustomDosageQty("1 bottle");
+                              setItemFrequency("Twice daily (BD)");
+                              setItemDuration("5 days");
+                              setItemInstructions("After food");
+                            } else if (med.unit.toLowerCase() === "inhalers" || med.name.toLowerCase().includes("inhaler")) {
+                              setCustomDosageQty("1 inhaler");
+                              setItemFrequency("As required (PRN)");
+                              setItemDuration("14 days");
+                              setItemInstructions("Inhale when wheezing");
+                            } else if (med.unit.toLowerCase() === "tubes" || med.name.toLowerCase().includes("cream") || med.name.toLowerCase().includes("ointment")) {
+                              setCustomDosageQty("1 tube");
+                              setItemFrequency("Twice daily (BD)");
+                              setItemDuration("7 days");
+                              setItemInstructions("Apply thin layer");
+                            }
+                          }}
+                          className="w-full text-left px-3.5 py-2 text-xs flex justify-between hover:bg-slate-50 border-0 cursor-pointer"
+                        >
+                          <span className="font-extrabold text-slate-800">{med.name}</span>
+                          <span className="text-[10px] text-slate-500">
+                            Shelf: <span className="font-semibold text-slate-700">{med.rackLocation || 'Shelf 1'}</span> • Stock: <span className="font-bold">{med.stock}</span>
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
+                  <div>
+                    <div className="flex justify-between items-center mb-1">
+                      <label className="text-[9px] uppercase font-bold text-slate-400">Dosage</label>
+                      <span className="text-[8px] bg-indigo-50 text-indigo-600 px-1 font-bold rounded uppercase tracking-wider">
+                        {medUnitType} mode
+                      </span>
+                    </div>
+                    {customDosageQty !== 'custom' ? (
+                      <select
+                        value={customDosageQty}
+                        onChange={(e) => setCustomDosageQty(e.target.value)}
+                        className="w-full px-2 py-1.5 border border-slate-200 rounded-lg text-xs bg-white font-semibold cursor-pointer shadow-sm focus:border-indigo-400 transition-colors"
+                      >
+                        {getQtyOptions(medUnitType, medUnitLabel).map(opt => (
+                          <option key={opt.value} value={opt.value}>{opt.label}</option>
+                        ))}
+                      </select>
+                    ) : (
+                      <div className="flex items-center gap-1">
+                        <input
+                          type="text"
+                          value={manualDosageText}
+                          onChange={(e) => setManualDosageText(e.target.value)}
+                          placeholder="e.g. 1.25 ml"
+                          className="w-full min-w-0 px-2 py-1.5 border border-indigo-200 focus:border-indigo-400 rounded-lg text-xs font-semibold"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => { setCustomDosageQty('1'); setManualDosageText(''); }}
+                          className="px-1.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded text-[9px] font-bold border border-slate-200 shrink-0 transition-colors cursor-pointer"
+                          title="Back to selections"
+                        >
+                          List
+                        </button>
+                      </div>
+                    )}
+                    <p className="text-[9px] text-slate-500 font-bold px-0.5 mt-1 truncate">
+                      Intake: <span className="text-indigo-600">{itemDosage}</span>
+                    </p>
+                  </div>
+
+                  <div>
+                    <label className="block text-[9px] uppercase font-bold text-slate-400 mb-1">Frequency</label>
+                    <select
+                      value={itemFrequency}
+                      onChange={(e) => setItemFrequency(e.target.value)}
+                      className="w-full px-2 py-1.5 border border-slate-200 rounded-lg text-xs bg-white font-semibold cursor-pointer"
+                    >
+                      <option value="Once daily">Once daily</option>
+                      <option value="Twice daily (BD)">Twice daily (BD)</option>
+                      <option value="Thrice daily (TD)">Thrice daily (TD)</option>
+                      <option value="Four times daily">Four times daily</option>
+                      <option value="As required (PRN)">As required (PRN)</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[9px] uppercase font-bold text-slate-400 mb-1">Duration</label>
+                    <select
+                      value={itemDuration}
+                      onChange={(e) => setItemDuration(e.target.value)}
+                      className="w-full px-2 py-1.5 border border-slate-200 rounded-lg text-xs bg-white font-semibold cursor-pointer"
+                    >
+                      <option value="3 days">3 days</option>
+                      <option value="5 days">5 days</option>
+                      <option value="7 days">7 days</option>
+                      <option value="10 days">10 days</option>
+                      <option value="14 days">14 days</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                  <div>
+                    <label className="block text-[9px] uppercase font-bold text-slate-400 mb-1">When to take (Meal Instruction)</label>
+                    <select
+                      value={itemInstructions}
+                      onChange={(e) => setItemInstructions(e.target.value)}
+                      className="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs bg-white font-semibold cursor-pointer shadow-sm focus:border-indigo-400 transition-colors"
+                    >
+                      <option value="After food">After food (Post Cibum)</option>
+                      <option value="Before food">Before food (Ante Cibum)</option>
+                      <option value="With food">With food (Cum Cibo)</option>
+                      <option value="Empty stomach">Empty stomach (Jejunus)</option>
+                      <option value="Before Breakfast">Before Breakfast</option>
+                      <option value="After Breakfast">After Breakfast</option>
+                      <option value="Before Lunch">Before Lunch</option>
+                      <option value="After Lunch">After Lunch</option>
+                      <option value="Before Dinner">Before Dinner</option>
+                      <option value="After Dinner">After Dinner</option>
+                      <option value="Early Morning">Early Morning</option>
+                      <option value="At Bedtime">At Bedtime (Nocte)</option>
+                      <option value="As Required (PRN)">As Required (PRN)</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[9px] uppercase font-bold text-slate-400 mb-1">Optional Custom Note</label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Swallow with warm water..."
+                      value={itemCustomNotes}
+                      onChange={(e) => setItemCustomNotes(e.target.value)}
+                      className="w-full px-3 py-1.5 border border-slate-200 rounded-lg text-xs font-semibold shadow-sm focus:border-indigo-400"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex justify-end pt-2">
+                  <button
+                    type="button"
+                    onClick={handleAddMedItem}
+                    className="bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs px-5 py-2 rounded-lg flex items-center gap-1 cursor-pointer transition-colors shadow-sm"
+                  >
+                    <Icons.Plus /> Add Item
+                  </button>
+                </div>
+              </div>
+
+              {/* Composition checklist stack */}
+              {prescriptionItems.length > 0 && (
+                <div className="bg-slate-50 border border-slate-150/80 rounded-xl p-4 space-y-3">
+                  <h4 className="text-[10px] uppercase font-black text-indigo-700 tracking-wide flex justify-between">
+                    <span>Active Formula Ingredients List</span>
+                    <span>({prescriptionItems.length} meds added)</span>
+                  </h4>
+
+                  <div className="divide-y divide-slate-200/50">
+                    {prescriptionItems.map(item => (
+                      <div key={item.id} className="py-2.5 flex items-center justify-between first:pt-0 last:pb-0 text-xs">
+                        <div>
+                          <p className="font-extrabold text-slate-800">{item.name}</p>
+                          <p className="text-[10px] text-slate-505 font-mono">
+                            {item.dosage} • {item.frequency} • {item.duration} ({item.quantity} {getFormattedUnit(inventory.find(med => med.name.toLowerCase().trim() === item.name.toLowerCase().trim())?.unit, item.quantity).toLowerCase()})
+                          </p>
+                          {item.instructions && <p className="text-[9px] text-indigo-600 font-semibold italic mt-0.5">Instruction: {item.instructions}</p>}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveMedItem(item.id)}
+                          className="p-1 px-2 border-0 text-rose-600 hover:bg-rose-50 rounded bg-white cursor-pointer"
+                        >
+                          <Icons.Trash />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="border-t border-slate-100 pt-4 flex justify-end">
+                <button
+                  type="submit"
+                  className="bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs px-6 py-2.5 rounded-xl cursor-pointer shadow-sm hover:shadow-md transition-all flex items-center gap-1.5"
+                >
+                  <Icons.CheckCircle /> Finalize & Submit Clinical Slip
+                </button>
+              </div>
+
+            </form>
+          </div>
+
+          {/* BRONCHIAL CONFIGURATIONS SETACTIVE PRESETS */}
+          <div className="lg:col-span-4 space-y-6">
+            <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4">
+              <h3 className="text-xs font-black uppercase text-slate-800 tracking-wider flex items-center gap-1.5">
+                <Icons.Lock /> Practitioner Designation Presets
+              </h3>
+              
+              {successMessage && (
+                <p className="text-[10px] text-emerald-650 font-bold bg-emerald-50 py-1.5 px-2.5 rounded border border-emerald-100">{successMessage}</p>
+              )}
+
+              <div className="space-y-3.5">
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-500 uppercase">Hospital / Clinic Brand Name</label>
+                  <input
+                    type="text"
+                    value={editClinic}
+                    onChange={(e) => setEditClinic(e.target.value)}
+                    className="w-full mt-1 px-3 py-1.5 bg-slate-50 rounded-lg border border-slate-250 focus:outline-none focus:ring-1 focus:ring-indigo-500 text-xs font-semibold text-slate-800"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-500 uppercase">Physician Name</label>
+                  <input
+                    type="text"
+                    value={editDoctor}
+                    onChange={(e) => setEditDoctor(e.target.value)}
+                    className="w-full mt-1 px-3 py-1.5 bg-slate-50 rounded-lg border border-slate-250 focus:outline-none focus:ring-1 focus:ring-indigo-500 text-xs font-semibold text-slate-800"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-500 uppercase">Clinical Specialty Presets</label>
+                  <select
+                    value={editSpecialty}
+                    onChange={(e) => setEditSpecialty(e.target.value)}
+                    className="w-full mt-1 px-3 py-1.5 bg-slate-50 rounded-lg border border-slate-250 focus:outline-none focus:ring-1 focus:ring-indigo-500 text-xs font-semibold text-slate-705 bg-white cursor-pointer"
+                  >
+                    <option value="Physician (General Medicine)">Physician (General Medicine)</option>
+                    <option value="Gynecologist (Gynae Specialist)">Gynecologist (Gynae Specialist)</option>
+                    <option value="Pediatrician (Child Clinical Desk)">Pediatrician (Child Clinical Desk)</option>
+                    <option value="Cardiologist (Heart Specialist)">Cardiologist (Heart Specialist)</option>
+                  </select>
+                </div>
+
+                <div className="pt-2">
+                  <button
+                    type="button"
+                    onClick={handleSaveSettings}
+                    className="w-full bg-slate-800 hover:bg-slate-900 text-white font-bold text-[11px] py-2 rounded-lg cursor-pointer transition-colors"
+                  >
+                    Save Prescriber Presets
+                  </button>
+                </div>
+              </div>
+            </div>
+            
+            <div className="bg-indigo-900 text-white rounded-2xl p-5 border border-indigo-850 space-y-3 shadow-sm">
+              <h4 className="text-xs font-black uppercase tracking-wider text-indigo-200">How Standalone Works</h4>
+              <p className="text-[11px] text-indigo-150 leading-relaxed font-medium">
+                This fully compiled file relies entirely on native browser features. No back-end database is required. Data is maintained locally to replicate accurate multi-screen counters instantly!
+              </p>
+            </div>
+          </div>
+
+        </div>
+      );
+    }
+
+    // ===================================
+    // PHARMACY PORTAL CHECKOUT MODULE
+    // ===================================
+    function PharmacyPortal({ prescriptions, inventory, settings, onUpdatePrescriptions, onUpdateInventory, onSaveSettings }) {
+      const [activeTab, setActiveTab] = useState('pending'); // pending, completed, direct, inventory, settings
+      
+      const [searchQuery, setSearchQuery] = useState('');
+      const [viewingRx, setViewingRx] = useState(null);
+      const [printingRx, setPrintingRx] = useState(null);
+      const [customModes, setCustomModes] = useState({});
+
+      // Pharmacist prescription edit state
+      const [isEditingRx, setIsEditingRx] = useState(false);
+      const [editingRxItems, setEditingRxItems] = useState([]);
+      const [editSearchQuery, setEditSearchQuery] = useState('');
+      const [showEditDrop, setShowEditDrop] = useState(null); // index of item or 'new_item' or null
+
+      // Form state for adding/editing a medication item in the prescription
+      const [editRxNewName, setEditRxNewName] = useState('');
+      const [editRxNewDosage, setEditRxNewDosage] = useState('1 Tablet');
+      const [editRxNewFrequency, setEditRxNewFrequency] = useState('Once daily');
+      const [editRxNewDuration, setEditRxNewDuration] = useState('5 days');
+      const [editRxNewInstructions, setEditRxNewInstructions] = useState('After food');
+      const [editRxNewQuantity, setEditRxNewQuantity] = useState(1);
+
+      const handleSelectRx = (rx) => {
+        // Automatically default each item's quantity to 1 when displaying in the pharmacy vault
+        const adaptedRx = {
+          ...rx,
+          items: rx.items.map(item => ({ ...item, quantity: 1 }))
+        };
+        setViewingRx(adaptedRx);
+        const updatedList = prescriptions.map(p => p.id === rx.id ? adaptedRx : p);
+        onUpdatePrescriptions(updatedList);
+
+        setIsEditingRx(false);
+        setShowEditDrop(null);
+        setCustomModes({});
+      };
+
+      const handleCloseRx = () => {
+        setViewingRx(null);
+        setIsEditingRx(false);
+        setShowEditDrop(null);
+      };
+
+      const handleUpdateItemQuantity = (rxId, itemId, newQty) => {
+        const updated = prescriptions.map(rx => {
+          if (rx.id === rxId) {
+            return {
+              ...rx,
+              items: rx.items.map(item => item.id === itemId ? { ...item, quantity: newQty } : item)
+            };
+          }
+          return rx;
+        });
+        onUpdatePrescriptions(updated);
+        
+        if (viewingRx && viewingRx.id === rxId) {
+          setViewingRx({
+            ...viewingRx,
+            items: viewingRx.items.map(item => item.id === itemId ? { ...item, quantity: newQty } : item)
+          });
+        }
+      };
+
+      // Direct Walk-In Medicine Counter Store States
+      const [directPatient, setDirectPatient] = useState('');
+      const [directAge, setDirectAge] = useState('');
+      const [directGender, setDirectGender] = useState('Male');
+      const [directPhone, setDirectPhone] = useState('');
+      const [directMeds, setDirectMeds] = useState([]);
+
+      // Compose form for Walk-In prescription build
+      const [walkName, setWalkName] = useState('');
+      const [walkQuantity, setWalkQuantity] = useState(1);
+      const [walkSearch, setWalkSearch] = useState('');
+      const [walkDrop, setWalkDrop] = useState(false);
+
+      // Settings and Security local variables
+      const [newPin, setNewPin] = useState(settings.appPasswordPin);
+      const [setupClinic, setSetupClinic] = useState(settings.clinicName);
+      const [setupDoc, setSetupDoc] = useState(settings.doctorName);
+      const [setupSpecialty, setSetupSpecialty] = useState(settings.doctorSpecialty);
+      const [settingsSuccess, setSettingsSuccess] = useState('');
+      const [settingsError, setSettingsError] = useState('');
+      const [showResetConfirm, setShowResetConfirm] = useState(false);
+      const fileInputRef = useRef(null);
+
+      // New Inventory adding & deleting state managers
+      const [showAddMedForm, setShowAddMedForm] = useState(false);
+      const [newMedName, setNewMedName] = useState('');
+      const [newMedCategory, setNewMedCategory] = useState('Analgesic');
+      const [newMedStock, setNewMedStock] = useState('100');
+      const [newMedUnit, setNewMedUnit] = useState('Tablets');
+      const [newMedPrice, setNewMedPrice] = useState('5.00');
+      const [newMedAlert, setNewMedAlert] = useState('20');
+      const [newMedRack, setNewMedRack] = useState('');
+      const [medSuccess, setMedSuccess] = useState('');
+      const [medError, setMedError] = useState('');
+      const [confirmDeleteMedId, setConfirmDeleteMedId] = useState(null);
+
+      // Add medication to inventory
+      const handleAddInventoryItem = (e) => {
+        e.preventDefault();
+        if (!newMedName.trim()) {
+          setMedError('Medication generic name cannot be blank!');
+          setTimeout(() => setMedError(''), 4000);
+          return;
+        }
+
+        // Avoid duplicate generic names
+        const duplicate = inventory.some(item => item.name.toLowerCase().trim() === newMedName.toLowerCase().trim());
+        if (duplicate) {
+          setMedError(`"${newMedName.trim()}" already exists in stock catalog!`);
+          setTimeout(() => setMedError(''), 4000);
+          return;
+        }
+
+        const newId = 'm-' + Date.now();
+        const newItem = {
+          id: newId,
+          name: newMedName.trim(),
+          category: newMedCategory,
+          stock: parseInt(newMedStock) || 0,
+          unit: newMedUnit.trim() || 'Tablets',
+          pricePerUnit: parseFloat(newMedPrice) || 0,
+          lowStockAlert: parseInt(newMedAlert) || 20,
+          rackLocation: newMedRack.trim().toUpperCase() || 'A-01'
+        };
+
+        onUpdateInventory([newItem, ...inventory]);
+        setMedSuccess(`Successfully cataloged "${newItem.name}" into database register!`);
+        setTimeout(() => setMedSuccess(''), 4500);
+
+        // Reset variables
+        setNewMedName('');
+        setNewMedCategory('Analgesic');
+        setNewMedStock('100');
+        setNewMedUnit('Tablets');
+        setNewMedPrice('5.00');
+        setNewMedAlert('20');
+        setNewMedRack('');
+        setMedError('');
+        setShowAddMedForm(false);
+      };
+
+      // Delete active medication from directory
+      const handleDeleteInventoryItem = (id) => {
+        const target = inventory.find(item => item.id === id);
+        const name = target ? target.name : 'Medication';
+        const updated = inventory.filter(item => item.id !== id);
+        onUpdateInventory(updated);
+        setConfirmDeleteMedId(null);
+        setMedSuccess(`Removed "${name}" from stock sheets list.`);
+        setTimeout(() => setMedSuccess(''), 4000);
+      };
+
+      // Export all application data as JSON
+      const handleExportBackup = () => {
+        try {
+          const backupData = {
+            version: "1.0",
+            exportDate: new Date().toISOString(),
+            settings,
+            prescriptions,
+            inventory
+          };
+          const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(backupData, null, 2));
+          const dlAnchor = document.createElement('a');
+          dlAnchor.setAttribute("href", dataStr);
+          dlAnchor.setAttribute("download", `prescription_bridge_backup_${new Date().toISOString().slice(0, 10)}.json`);
+          document.body.appendChild(dlAnchor);
+          dlAnchor.click();
+          dlAnchor.remove();
+          setSettingsSuccess('Data backup generated and downloaded successfully!');
+          setSettingsError('');
+          setTimeout(() => setSettingsSuccess(''), 4000);
+        } catch (err) {
+          setSettingsError('Failed to generate backup: ' + err.message);
+          setSettingsSuccess('');
+          setTimeout(() => setSettingsError(''), 4000);
+        }
+      };
+
+      // Import database records from exported JSON backup
+      const handleImportBackup = (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          try {
+            const parsed = JSON.parse(event.target.result);
+            if (!parsed || typeof parsed !== 'object') {
+              throw new Error('File has an invalid JSON format.');
+            }
+
+            // Ensure we have at least settings, prescriptions or inventory
+            if (!parsed.settings && !parsed.prescriptions && !parsed.inventory) {
+              throw new Error('This file does not contain compatible backup data for settings, prescriptions, or inventory.');
+            }
+
+            // Safe validation & update
+            if (parsed.settings) {
+              onSaveSettings(parsed.settings);
+              setNewPin(parsed.settings.appPasswordPin || 'rxstore');
+              setSetupClinic(parsed.settings.clinicName || '');
+              setSetupDoc(parsed.settings.doctorName || '');
+              setSetupSpecialty(parsed.settings.doctorSpecialty || '');
+            }
+            if (parsed.prescriptions && Array.isArray(parsed.prescriptions)) {
+              onUpdatePrescriptions(parsed.prescriptions);
+            }
+            if (parsed.inventory && Array.isArray(parsed.inventory)) {
+              onUpdateInventory(parsed.inventory);
+            }
+
+            setSettingsSuccess('All system databases imported and synchronized successfully!');
+            setSettingsError('');
+            setTimeout(() => setSettingsSuccess(''), 4000);
+          } catch (err) {
+            setSettingsError('Data restore failed: ' + err.message);
+            setSettingsSuccess('');
+            setTimeout(() => setSettingsError(''), 4000);
+          }
+        };
+        reader.readAsText(file);
+        
+        // Reset the input value so that the user can import again
+        if (fileInputRef.current) {
+          fileInputRef.current.value = '';
+        }
+      };
+
+      // Reset data to system defaults
+      const handlePerformReset = () => {
+        const defaultSettings = {
+          clinicName: "Bridge Medical Clinic",
+          doctorName: "Dr. Alex Mercer",
+          appPasswordPin: "rxstore",
+          doctorSpecialty: "Physician (General Medicine)"
+        };
+
+        onSaveSettings(defaultSettings);
+        onUpdatePrescriptions(INITIAL_PRESCRIPTIONS);
+        onUpdateInventory(INITIAL_INVENTORY);
+
+        // Update active configuration states
+        setNewPin(defaultSettings.appPasswordPin);
+        setSetupClinic(defaultSettings.clinicName);
+        setSetupDoc(defaultSettings.doctorName);
+        setSetupSpecialty(defaultSettings.doctorSpecialty);
+
+        setShowResetConfirm(false);
+        setSettingsSuccess('Systems and database registers reset to factory defaults!');
+        setSettingsError('');
+        setTimeout(() => setSettingsSuccess(''), 4000);
+      };
+
+      const filteredPendings = useMemo(() => {
+        return prescriptions.filter(rx => 
+          rx.status === 'pending' && 
+          (rx.patientName.toLowerCase().includes(searchQuery.toLowerCase()) || rx.token.toLowerCase().includes(searchQuery.toLowerCase()))
+        );
+      }, [prescriptions, searchQuery]);
+
+      const filteredCompleted = useMemo(() => {
+        return prescriptions.filter(rx => 
+          rx.status === 'dispensed' && 
+          (rx.patientName.toLowerCase().includes(searchQuery.toLowerCase()) || rx.token.toLowerCase().includes(searchQuery.toLowerCase()))
+        );
+      }, [prescriptions, searchQuery]);
+
+      // Handle checkout dispense and inventory reduction
+      const handleDispenseCheckedOutRx = (rx) => {
+        let totalVal = 0;
+        
+        // Subtract stock for items dispensed
+        const newInventory = inventory.map(item => {
+          const matchedItem = rx.items.find(ri => ri.name.toLowerCase().trim() === item.name.toLowerCase().trim());
+          if (matchedItem) {
+            totalVal += (item.pricePerUnit * matchedItem.quantity);
+            return {
+              ...item,
+              stock: Math.max(0, item.stock - matchedItem.quantity)
+            };
+          }
+          return item;
+        });
+
+        // If no match was made, default price was calculated. Let's recalculate accurately
+        if (totalVal === 0) {
+          rx.items.forEach(ri => {
+            const matched = inventory.find(inv => inv.name.toLowerCase().trim() === ri.name.toLowerCase().trim());
+            totalVal += matched ? matched.pricePerUnit * ri.quantity : 10 * ri.quantity;
+          });
+        }
+
+        onUpdateInventory(newInventory);
+
+        const updatedRx = {
+          ...rx,
+          status: 'dispensed',
+          dispensedAt: new Date().toISOString(),
+          totalCost: totalVal
+        };
+
+        const newList = prescriptions.map(item => item.id === rx.id ? updatedRx : item);
+        onUpdatePrescriptions(newList);
+
+        setViewingRx(null);
+        setPrintingRx(updatedRx);
+      };
+
+      // Add Medicine direct sale
+      const handleAddDirectMed = (e) => {
+        e.preventDefault();
+        if (!walkName.trim()) return;
+
+        const matchedInInv = inventory.find(med => med.name.toLowerCase().trim() === walkName.toLowerCase().trim());
+        const price = matchedInInv ? matchedInInv.pricePerUnit : 5;
+
+        const newItem = {
+          id: 'walk-' + Date.now(),
+          name: walkName.trim(),
+          dosage: '1 unit',
+          frequency: 'As required',
+          duration: '1 day',
+          quantity: walkQuantity > 0 ? walkQuantity : 1,
+          pricePerUnit: price
+        };
+
+        setDirectMeds([...directMeds, newItem]);
+        setWalkName('');
+        setWalkSearch('');
+        setWalkQuantity(1);
+      };
+
+      const handleRemoveDirectMed = (id) => {
+        setDirectMeds(directMeds.filter(i => i.id !== id));
+      };
+
+      // Handle Walk-in checkout and compile immediate bill
+      const handleCheckoutDirectWalkIn = (e) => {
+        e.preventDefault();
+        if (!directPatient.trim()) return;
+        if (directMeds.length === 0) return;
+
+        let totalVal = 0;
+        const newInventory = inventory.map(item => {
+          const matchedItem = directMeds.find(dm => dm.name.toLowerCase().trim() === item.name.toLowerCase().trim());
+          if (matchedItem) {
+            totalVal += (item.pricePerUnit * matchedItem.quantity);
+            return {
+              ...item,
+              stock: Math.max(0, item.stock - matchedItem.quantity)
+            };
+          }
+          return item;
+        });
+
+        // Deduct inventory
+        onUpdateInventory(newInventory);
+
+        const ticketNum = Math.random().toString(36).substring(2, 6).toUpperCase();
+        
+        const directRx = {
+          id: 'rx-direct-' + Date.now(),
+          token: 'OTC-' + ticketNum,
+          patientName: directPatient.trim(),
+          patientAge: parseInt(directAge) || 30,
+          patientGender: directGender,
+          patientPhone: directPhone.trim(),
+          doctorNotes: 'Direct OTC Walk-in Sale. No consultation.',
+          doctorName: null,
+          clinicName: settings.clinicName,
+          items: directMeds,
+          createdAt: new Date().toISOString(),
+          status: 'dispensed',
+          dispensedAt: new Date().toISOString(),
+          totalCost: totalVal > 0 ? totalVal : directMeds.reduce((acc, m) => acc + (m.pricePerUnit * m.quantity), 0)
+        };
+
+        onUpdatePrescriptions([directRx, ...prescriptions]);
+        
+        // Reset inputs
+        setDirectPatient('');
+        setDirectAge('');
+        setDirectPhone('');
+        setDirectMeds([]);
+        
+        // Prompt thermal receipt modal
+        setPrintingRx(directRx);
+      };
+
+      // Inline Inventory stock count increment adjustment
+      const handleQuickStockAdjustment = (id, adjustment) => {
+        const updated = inventory.map(item => {
+          if (item.id === id) {
+            return {
+              ...item,
+              stock: Math.max(0, item.stock + adjustment)
+            };
+          }
+          return item;
+        });
+        onUpdateInventory(updated);
+      };
+
+      // Change inventory details
+      const handleModifyInventoryField = (id, field, value) => {
+        const updated = inventory.map(item => {
+          if (item.id === id) {
+            return {
+              ...item,
+              [field]: value
+            };
+          }
+          return item;
+        });
+        onUpdateInventory(updated);
+      };
+
+      const handleSaveSettings = () => {
+        onSaveSettings({
+          ...settings,
+          clinicName: setupClinic,
+          doctorName: setupDoc,
+          doctorSpecialty: setupSpecialty,
+          appPasswordPin: newPin
+        });
+        setSettingsSuccess('System configurations updated!');
+        setTimeout(() => setSettingsSuccess(''), 3000);
+      };
+
+      const directWalkInAutocompleteList = walkSearch 
+        ? inventory.filter(m => m.name.toLowerCase().includes(walkSearch.toLowerCase())) 
+        : [];
+
+      return (
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
+          
+          {/* PHARMACY SIDEBAR ROUTER */}
+          <div className="md:col-span-3 bg-white rounded-2xl border border-slate-200 p-4 space-y-2">
+            <p className="text-[9px] uppercase font-bold text-slate-400 pl-2 mb-1.5">Checkout Desks</p>
+            <button
+              onClick={() => { setActiveTab('pending'); handleCloseRx(); }}
+              className={`w-full text-left px-3 py-2 rounded-lg text-xs font-bold transition-colors flex items-center justify-between cursor-pointer ${
+                activeTab === 'pending' ? 'bg-rose-50 text-rose-700' : 'text-slate-600 hover:bg-slate-50'
+              }`}
+            >
+              <span>Pending Slips</span>
+              <span className="bg-rose-100 text-rose-800 text-[10px] px-1.5 py-0.5 rounded-full font-black">
+                {prescriptions.filter(r => r.status === 'pending').length}
+              </span>
+            </button>
+
+            <button
+              onClick={() => { setActiveTab('completed'); handleCloseRx(); }}
+              className={`w-full text-left px-3 py-2 rounded-lg text-xs font-bold transition-colors flex items-center justify-between cursor-pointer ${
+                activeTab === 'completed' ? 'bg-slate-100 text-slate-800' : 'text-slate-600 hover:bg-slate-50'
+              }`}
+            >
+              <span>Completed Billing</span>
+              <span className="text-slate-400 font-mono text-[10px] font-bold">
+                {prescriptions.filter(r => r.status === 'dispensed').length}
+              </span>
+            </button>
+
+            <button
+              onClick={() => { setActiveTab('direct'); handleCloseRx(); }}
+              className={`w-full text-left px-3 py-2 rounded-lg text-xs font-bold transition-colors flex items-center gap-2 cursor-pointer ${
+                activeTab === 'direct' ? 'bg-slate-100 text-indigo-700' : 'text-slate-600 hover:bg-slate-50'
+              }`}
+            >
+              <span>OTC Walk-In Register</span>
+            </button>
+
+            <hr className="border-slate-100 my-2" />
+
+            <p className="text-[9px] uppercase font-bold text-slate-400 pl-2 mb-1.5">Administrative</p>
+            
+            <button
+              onClick={() => { setActiveTab('inventory'); handleCloseRx(); }}
+              className={`w-full text-left px-3 py-2 rounded-lg text-xs font-bold transition-colors flex items-center justify-between cursor-pointer ${
+                activeTab === 'inventory' ? 'bg-slate-100 text-indigo-700' : 'text-slate-600 hover:bg-slate-50'
+              }`}
+            >
+              <span>Inventory Stock</span>
+              <span className="bg-amber-100 text-amber-850 font-bold px-1.5 py-0.5 rounded text-[9px]">
+                {inventory.filter(i => i.stock <= i.lowStockAlert).length} low
+              </span>
+            </button>
+
+            <button
+              onClick={() => { setActiveTab('settings'); handleCloseRx(); }}
+              className={`w-full text-left px-3 py-2 rounded-lg text-xs font-bold transition-colors flex items-center gap-2 cursor-pointer ${
+                activeTab === 'settings' ? 'bg-slate-100 text-indigo-700' : 'text-slate-600 hover:bg-slate-50'
+              }`}
+            >
+              <Icons.Key /> System Configurations
+            </button>
+          </div>
+
+          {/* CHECKOUT ACTIVE WORK DESK */}
+          <div className="md:col-span-9 space-y-6">
+            
+            {/* PENDING / COMPLETED PRE-SLIPS DIRECTORY */}
+            {(activeTab === 'pending' || activeTab === 'completed') && (
+              <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 decoration-none">
+                  <div>
+                    <h3 className="text-sm font-black text-slate-800 uppercase">
+                      {activeTab === 'pending' ? 'Active Doctor Prescription Feeds' : 'Historic Cash Register Archives'}
+                    </h3>
+                    <p className="text-[10px] text-slate-450">Instantly update and filter lists to checkout prescriptions.</p>
+                  </div>
+
+                  <div className="relative">
+                    <span className="absolute left-2.5 top-2 text-slate-400"><Icons.Search /></span>
+                    <input
+                      type="text"
+                      placeholder="Search patient name / ticket..."
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      className="pl-8 pr-3 py-1 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                {/* Grid Split Content: List / Detail */}
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start pt-2">
+                  
+                  <div className={`${viewingRx ? 'lg:col-span-6' : 'lg:col-span-12'} space-y-2 max-h-[480px] overflow-y-auto custom-scrollbar`}>
+                    {(activeTab === 'pending' ? filteredPendings : filteredCompleted).length === 0 ? (
+                      <p className="text-center py-8 text-xs text-slate-400 font-bold border border-slate-100 rounded-xl">No profiles match that criteria.</p>
+                    ) : (
+                      (activeTab === 'pending' ? filteredPendings : filteredCompleted).map(rx => (
+                        <div
+                          key={rx.id}
+                          onClick={() => handleSelectRx(rx)}
+                          className={`p-3.5 rounded-xl border cursor-pointer hover:bg-slate-50 transition-all text-xs flex justify-between items-center ${
+                            viewingRx?.id === rx.id ? 'border-rose-300 bg-rose-50/20' : 'border-slate-150 bg-white'
+                          }`}
+                        >
+                          <div className="space-y-1">
+                            <div className="flex items-center gap-2">
+                              <span className="bg-slate-900 text-white font-mono text-[10px] px-2 py-0.5 rounded font-bold">
+                                {rx.token}
+                              </span>
+                              <span className="font-extrabold text-slate-850 hover:text-indigo-650">{rx.patientName}</span>
+                            </div>
+                            <p className="text-[10px] text-slate-450 font-medium">
+                              Age: <span className="font-bold">{rx.patientAge}</span> yrs • {rx.patientGender} • {rx.items.length} materials
+                            </p>
+                          </div>
+
+                          <div className="text-right space-y-1">
+                            <p className="text-[9px] text-slate-400 font-mono">
+                              {new Date(rx.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                            </p>
+                            {rx.status === 'dispensed' ? (
+                              <span className="text-[9px] bg-emerald-50 text-emerald-750 font-bold px-1.5 py-0.5 rounded border border-emerald-100">
+                                Rs. {rx.totalCost?.toFixed(2)}
+                              </span>
+                            ) : (
+                              <span className="text-[9px] bg-amber-50 text-amber-700 font-bold px-1.5 py-0.5 rounded border border-amber-100">
+                                Unpaid
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+
+                  {/* RIGHT ELEMENT: PREVIEW PANEL INVOICE */}
+                  {viewingRx && (
+                    <div className="lg:col-span-6 bg-slate-50 rounded-xl border border-slate-200/80 p-4 space-y-4 animate-fade-in">
+                      <div className="flex justify-between items-start border-b border-slate-200/60 pb-3">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="bg-slate-900 text-white font-mono text-[11px] font-black px-2 py-0.5 rounded">
+                              {viewingRx.token}
+                            </span>
+                            <h4 className="text-xs font-black text-slate-850">{viewingRx.patientName}</h4>
+                          </div>
+                          <p className="text-[10px] text-slate-450 mt-1 font-semibold">{viewingRx.patientAge} Years / {viewingRx.patientGender}</p>
+                        </div>
+
+                        <button
+                          onClick={() => setViewingRx(null)}
+                          className="p-1 text-slate-400 hover:text-slate-600 rounded bg-white border border-slate-200 cursor-pointer"
+                        >
+                          &times;
+                        </button>
+                      </div>
+
+                      {/* Doctor Notes */}
+                      {viewingRx.doctorNotes && (
+                        <div className="bg-indigo-50/50 p-2.5 rounded-lg border border-indigo-100 text-[10px] text-slate-600 italic">
+                          <strong>Physician Notes:</strong> {viewingRx.doctorNotes}
+                        </div>
+                      )}
+
+                      {isEditingRx ? (
+                        <div className="space-y-4">
+                          <p className="text-[10px] font-extrabold uppercase text-rose-600 flex items-center gap-1">
+                            <span className="w-1.5 h-1.5 bg-rose-600 rounded-full inline-block animate-pulse"></span>
+                            Editing Prescription Drugs
+                          </p>
+
+                          {/* Existing items editor list */}
+                          <div className="space-y-3.5 max-h-[350px] overflow-y-auto pr-1 custom-scrollbar">
+                            {editingRxItems.map((item, idx) => {
+                              return (
+                                <div key={idx} className="bg-white rounded-xl border border-slate-200/80 p-3 space-y-2.5 relative">
+                                  <div className="flex justify-between items-center">
+                                    <span className="text-[9px] font-bold text-slate-400 uppercase">Item #{idx + 1}</span>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setEditingRxItems(editingRxItems.filter((_, i) => i !== idx));
+                                      }}
+                                      className="text-[10px] text-rose-500 font-bold hover:underline bg-transparent border-0 cursor-pointer"
+                                    >
+                                      Remove
+                                    </button>
+                                  </div>
+
+                                  {/* Medicine name autocomplete input */}
+                                  <div className="relative">
+                                    <label className="block text-[9px] font-bold text-slate-500">Medicine Name</label>
+                                    <input
+                                      type="text"
+                                      value={item.name}
+                                      onChange={(e) => {
+                                        const val = e.target.value;
+                                        const updated = [...editingRxItems];
+                                        updated[idx].name = val;
+                                        setEditingRxItems(updated);
+                                        setEditSearchQuery(val);
+                                        setShowEditDrop(idx);
+                                      }}
+                                      className="w-full mt-0.5 px-2.5 py-1 bg-slate-50 border border-slate-200 rounded text-xs font-semibold text-slate-800"
+                                      placeholder="Medicine name..."
+                                    />
+                                    {showEditDrop === idx && editSearchQuery.length > 0 && (
+                                      <div className="absolute left-0 right-0 max-h-32 overflow-y-auto bg-white border border-slate-250 mt-1 rounded-lg shadow-lg z-50 divide-y divide-slate-100 custom-scrollbar text-left font-sans">
+                                        {inventory
+                                          .filter(med => med.name.toLowerCase().includes(editSearchQuery.toLowerCase()))
+                                          .map(med => (
+                                            <button
+                                              key={med.id}
+                                              type="button"
+                                              onClick={() => {
+                                                const updated = [...editingRxItems];
+                                                updated[idx].name = med.name;
+                                                setEditingRxItems(updated);
+                                                setShowEditDrop(null);
+                                              }}
+                                              className="w-full text-left px-3 py-1.5 text-xs hover:bg-slate-50 border-0 cursor-pointer block"
+                                            >
+                                              <span className="font-extrabold text-slate-800">{med.name}</span>
+                                              <span className="text-[9px] text-slate-500 float-right">Stock: {med.stock}</span>
+                                            </button>
+                                          ))}
+                                      </div>
+                                    )}
+                                  </div>
+
+                                  {/* Config parameters */}
+                                  <div className="grid grid-cols-2 gap-2">
+                                    <div>
+                                      <label className="block text-[8px] uppercase tracking-wider font-extrabold text-slate-400">Qty (Auto-calcs)</label>
+                                      <input
+                                        type="number"
+                                        min="1"
+                                        value={item.quantity}
+                                        onChange={(e) => {
+                                          const updated = [...editingRxItems];
+                                          updated[idx].quantity = Math.max(1, parseInt(e.target.value) || 1);
+                                          setEditingRxItems(updated);
+                                        }}
+                                        className="w-full mt-0.5 px-2 py-1 bg-slate-50 border border-slate-200 rounded text-xs font-black text-center text-slate-850"
+                                      />
+                                    </div>
+
+                                    <div>
+                                      <label className="block text-[8px] uppercase tracking-wider font-extrabold text-slate-400">Dosage</label>
+                                      <input
+                                        type="text"
+                                        value={item.dosage}
+                                        onChange={(e) => {
+                                          const val = e.target.value;
+                                          const updated = [...editingRxItems];
+                                          updated[idx].dosage = val;
+                                          updated[idx].quantity = getCalculatedQuantity(val, item.frequency, item.duration);
+                                          setEditingRxItems(updated);
+                                        }}
+                                        className="w-full mt-0.5 px-2 py-1 bg-slate-50 border border-slate-200 rounded text-xs font-semibold text-slate-700"
+                                      />
+                                    </div>
+                                  </div>
+
+                                  <div className="grid grid-cols-2 gap-2">
+                                    <div>
+                                      <label className="block text-[8px] uppercase tracking-wider font-extrabold text-slate-400">Frequency</label>
+                                      <input
+                                        type="text"
+                                        value={item.frequency}
+                                        onChange={(e) => {
+                                          const val = e.target.value;
+                                          const updated = [...editingRxItems];
+                                          updated[idx].frequency = val;
+                                          updated[idx].quantity = getCalculatedQuantity(item.dosage, val, item.duration);
+                                          setEditingRxItems(updated);
+                                        }}
+                                        className="w-full mt-0.5 px-2 py-1 bg-slate-50 border border-slate-200 rounded text-xs font-semibold text-slate-700"
+                                      />
+                                    </div>
+
+                                    <div>
+                                      <label className="block text-[8px] uppercase tracking-wider font-extrabold text-slate-400">Duration</label>
+                                      <input
+                                        type="text"
+                                        value={item.duration}
+                                        onChange={(e) => {
+                                          const val = e.target.value;
+                                          const updated = [...editingRxItems];
+                                          updated[idx].duration = val;
+                                          updated[idx].quantity = getCalculatedQuantity(item.dosage, item.frequency, val);
+                                          setEditingRxItems(updated);
+                                        }}
+                                        className="w-full mt-0.5 px-2 py-1 bg-slate-50 border border-slate-200 rounded text-xs font-semibold text-slate-700"
+                                      />
+                                    </div>
+                                  </div>
+
+                                  <div>
+                                    <label className="block text-[8px] uppercase tracking-wider font-extrabold text-slate-400">Instructions</label>
+                                    <input
+                                      type="text"
+                                      value={item.instructions || ''}
+                                      onChange={(e) => {
+                                        const updated = [...editingRxItems];
+                                        updated[idx].instructions = e.target.value;
+                                        setEditingRxItems(updated);
+                                      }}
+                                      className="w-full mt-0.5 px-2 py-1 bg-slate-50 border border-slate-200 rounded text-xs font-medium text-slate-700"
+                                      placeholder="After food, etc..."
+                                    />
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+
+                          {/* Section to add a new alternative/additional medicine */}
+                          <div className="bg-slate-100/60 rounded-xl border border-dashed border-slate-250 p-3 space-y-2">
+                            <p className="text-[9px] font-black uppercase text-slate-500">Substitute or Add Medicine</p>
+                            
+                            {/* Search name fields */}
+                            <div className="relative">
+                              <input
+                                type="text"
+                                value={editRxNewName}
+                                onChange={(e) => {
+                                  setEditRxNewName(e.target.value);
+                                  setEditSearchQuery(e.target.value);
+                                  setShowEditDrop('new_item');
+                                }}
+                                className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-bold text-slate-800"
+                                placeholder="Search alternative drug name..."
+                              />
+                              {showEditDrop === 'new_item' && editSearchQuery.length > 0 && (
+                                <div className="absolute left-0 right-0 max-h-32 overflow-y-auto bg-white border border-slate-250 mt-1 rounded-lg shadow-lg z-50 divide-y divide-slate-100 custom-scrollbar text-left font-sans">
+                                  {inventory
+                                    .filter(med => med.name.toLowerCase().includes(editSearchQuery.toLowerCase()))
+                                    .map(med => (
+                                      <button
+                                        key={med.id}
+                                        type="button"
+                                        onClick={() => {
+                                          setEditRxNewName(med.name);
+                                          setShowEditDrop(null);
+                                        }}
+                                        className="w-full text-left px-3 py-1.5 text-xs hover:bg-slate-50 border-0 cursor-pointer block"
+                                      >
+                                        <span className="font-extrabold text-slate-800">{med.name}</span>
+                                        <span className="text-[9px] text-slate-500 float-right">Stock: {med.stock} • Price: Rs. {med.pricePerUnit}</span>
+                                      </button>
+                                    ))}
+                                </div>
+                              )}
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-2">
+                              <div>
+                                <label className="block text-[8px] uppercase tracking-wider font-extrabold text-slate-400">Qty</label>
+                                <input
+                                  type="number"
+                                  min="1"
+                                  value={editRxNewQuantity}
+                                  onChange={(e) => setEditRxNewQuantity(Math.max(1, parseInt(e.target.value) || 1))}
+                                  className="w-full px-2 py-1 bg-white border border-slate-200 rounded text-xs font-black text-center"
+                                />
+                              </div>
+                              <div>
+                                <label className="block text-[8px] uppercase tracking-wider font-extrabold text-slate-400">Dosage</label>
+                                <input
+                                  type="text"
+                                  value={editRxNewDosage}
+                                  onChange={(e) => setEditRxNewDosage(e.target.value)}
+                                  className="w-full px-2 py-1 bg-white border border-slate-200 rounded text-xs text-center font-semibold"
+                                />
+                              </div>
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-2">
+                              <div>
+                                <label className="block text-[8px] uppercase tracking-wider font-extrabold text-slate-400">Frequency</label>
+                                <input
+                                  type="text"
+                                  value={editRxNewFrequency}
+                                  onChange={(e) => setEditRxNewFrequency(e.target.value)}
+                                  className="w-full px-2 py-1 bg-white border border-slate-200 rounded text-xs text-center font-semibold"
+                                />
+                              </div>
+                              <div>
+                                <label className="block text-[8px] uppercase tracking-wider font-extrabold text-slate-400">Duration</label>
+                                <input
+                                  type="text"
+                                  value={editRxNewDuration}
+                                  onChange={(e) => setEditRxNewDuration(e.target.value)}
+                                  className="w-full px-2 py-1 bg-white border border-slate-200 rounded text-xs text-center font-semibold"
+                                />
+                              </div>
+                            </div>
+
+                            <div className="flex gap-2">
+                              <input
+                                type="text"
+                                value={editRxNewInstructions}
+                                onChange={(e) => setEditRxNewInstructions(e.target.value)}
+                                placeholder="Special instructions..."
+                                className="flex-1 px-2.5 py-1 bg-white border border-slate-200 rounded text-xs font-medium"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (!editRxNewName.trim()) return;
+                                  const item = {
+                                    id: 'item-' + Date.now(),
+                                    name: editRxNewName.trim(),
+                                    dosage: editRxNewDosage,
+                                    frequency: editRxNewFrequency,
+                                    duration: editRxNewDuration,
+                                    instructions: editRxNewInstructions,
+                                    quantity: editRxNewQuantity
+                                  };
+                                  setEditingRxItems([...editingRxItems, item]);
+                                  setEditRxNewName('');
+                                  setEditRxNewQuantity(1);
+                                }}
+                                className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[10px] px-3.5 py-1.5 rounded transition-colors cursor-pointer"
+                              >
+                                Add Item
+                              </button>
+                            </div>
+                          </div>
+
+                          {/* Save/Cancel Controls */}
+                          <div className="flex gap-2 justify-end pt-2 border-t border-slate-200">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setIsEditingRx(false);
+                                setShowEditDrop(null);
+                              }}
+                              className="px-3 py-1.5 border border-slate-200 text-slate-600 bg-white hover:bg-slate-50 font-bold text-xs rounded-lg transition-colors cursor-pointer"
+                            >
+                              Cancel
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (editingRxItems.length === 0) return;
+                                const updatedRx = {
+                                  ...viewingRx,
+                                  items: editingRxItems
+                                };
+                                const newList = prescriptions.map(item => item.id === viewingRx.id ? updatedRx : item);
+                                onUpdatePrescriptions(newList);
+                                setViewingRx(updatedRx);
+                                setIsEditingRx(false);
+                                setShowEditDrop(null);
+                              }}
+                              disabled={editingRxItems.length === 0}
+                              className="px-4 py-1.5 bg-rose-600 hover:bg-rose-700 text-white font-black text-xs rounded-lg shadow-sm hover:shadow transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                            >
+                              Save Changes
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <>
+                          {/* Line Items Calculations */}
+                          <div className="space-y-2">
+                            <p className="text-[9px] font-extrabold uppercase text-slate-400">Medications List Breakdown</p>
+                            
+                            <div className="bg-white rounded-xl border border-slate-150 overflow-hidden divide-y divide-slate-100">
+                              {viewingRx.items.map((item, index) => {
+                                const matched = inventory.find(inv => inv.name.toLowerCase().trim() === item.name.toLowerCase().trim());
+                                const unitPrice = matched ? matched.pricePerUnit : 5;
+                                const lineTotal = unitPrice * item.quantity;
+                                
+                                return (
+                                  <div key={index} className="p-3 text-xs flex justify-between items-center bg-white">
+                                    <div>
+                                      <p className="font-extrabold text-slate-850">{item.name}</p>
+                                      <p className="text-[10px] text-slate-500 font-mono">
+                                        {item.dosage} • {item.frequency} for {item.duration}
+                                      </p>
+                                    </div>
+
+                                    <div className="text-right flex flex-col items-end gap-1">
+                                      {viewingRx.status === 'pending' ? (
+                                        <div className="flex items-center gap-1.5 justify-end">
+                                          <span className="text-[9px] text-slate-400 font-bold uppercase">Qty:</span>
+                                          {customModes[`${viewingRx.id}-${item.id}`] ? (
+                                            <div className="flex items-center gap-1">
+                                              <input
+                                                type="number"
+                                                min="1"
+                                                value={item.quantity}
+                                                onChange={(e) => handleUpdateItemQuantity(viewingRx.id, item.id, parseInt(e.target.value) || 1)}
+                                                className="w-16 px-1.5 py-0.5 border border-indigo-200 rounded text-xs text-center font-bold text-slate-800 font-mono transition-colors focus:border-indigo-400 bg-indigo-50/20 focus:outline-none"
+                                              />
+                                              <button
+                                                type="button"
+                                                onClick={() => setCustomModes(prev => ({ ...prev, [`${viewingRx.id}-${item.id}`]: false }))}
+                                                className="px-1.5 py-0.5 text-[9px] bg-slate-200 hover:bg-slate-300 text-slate-705 font-black rounded border-0 cursor-pointer shadow-sm transition-colors"
+                                                title="Save manual quantity entry"
+                                              >
+                                                Done
+                                              </button>
+                                            </div>
+                                          ) : (
+                                            <select
+                                              value={item.quantity}
+                                              onChange={(e) => {
+                                                const val = e.target.value;
+                                                if (val === 'custom') {
+                                                  setCustomModes(prev => ({ ...prev, [`${viewingRx.id}-${item.id}`]: true }));
+                                                } else {
+                                                  handleUpdateItemQuantity(viewingRx.id, item.id, parseInt(val) || 1);
+                                                }
+                                              }}
+                                              className="px-2 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-900 font-bold font-mono rounded text-xs border border-indigo-200 cursor-pointer shadow-sm transition-all focus:outline-none focus:ring-1 focus:ring-indigo-400"
+                                            >
+                                              {getPharmacyQuantityOptions(item.quantity, matched?.unit).map(opt => (
+                                                <option key={opt.value} value={opt.value}>{opt.label}</option>
+                                              ))}
+                                            </select>
+                                          )}
+                                        </div>
+                                      ) : (
+                                        <p className="font-bold text-slate-800 font-mono">
+                                          {item.quantity} {getFormattedUnit(matched?.unit, item.quantity)}
+                                        </p>
+                                      )}
+                                      <p className="text-[10px] text-slate-450 font-mono">Rs. {unitPrice.toFixed(2)} / {getFormattedUnit(matched?.unit, 1).toLowerCase()}</p>
+                                      <p className="font-black text-slate-900 font-mono mt-0.5">Rs. {lineTotal.toFixed(2)}</p>
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+
+                          {/* Dispense action */}
+                          <div className="pt-3 border-t border-slate-200/60 flex items-center justify-between">
+                            <div>
+                              <p className="text-[9px] text-slate-400 uppercase font-bold tracking-wider">Gross Payable Amount</p>
+                              <p className="text-sm font-black text-slate-900 font-mono">
+                                Rs. {
+                                  viewingRx.items.reduce((acc, item) => {
+                                    const matched = inventory.find(inv => inv.name.toLowerCase().trim() === item.name.toLowerCase().trim());
+                                    return acc + (matched ? matched.pricePerUnit * item.quantity : 5 * item.quantity);
+                                  }, 0).toFixed(2)
+                                }
+                              </p>
+                            </div>
+
+                            {viewingRx.status === 'pending' ? (
+                              <div className="flex gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingRxItems(JSON.parse(JSON.stringify(viewingRx.items)));
+                                    setIsEditingRx(true);
+                                  }}
+                                  className="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold px-3 py-2 rounded-lg cursor-pointer transition-all border border-slate-200 flex items-center gap-1.5"
+                                >
+                                  Modify List
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDispenseCheckedOutRx(viewingRx)}
+                                  className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black px-4 py-2 rounded-lg cursor-pointer transition-all shadow-sm"
+                                >
+                                  Dispense Medication & Print Bill
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => setPrintingRx(viewingRx)}
+                                className="bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-black px-4 py-2 rounded-lg cursor-pointer transition-all flex items-center gap-1"
+                              >
+                                <Icons.Printer /> Reprint Thermal slip
+                              </button>
+                            )}
+                          </div>
+                        </>
+                      )}
+
+                    </div>
+                  )}
+
+                </div>
+              </div>
+            )}
+
+            {/* OTC WALK-IN DIRECT CUSTOMER REGISTER */}
+            {activeTab === 'direct' && (
+              <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-6">
+                <div>
+                  <h3 className="text-sm font-black text-slate-800 flex items-center gap-1.5 uppercase">
+                    OTC Store Counter Desk
+                  </h3>
+                  <p className="text-xs text-slate-400">Direct instant billing for walk-in custom customers with no digital prescriptions.</p>
+                </div>
+
+                <form onSubmit={handleCheckoutDirectWalkIn} className="space-y-6">
+                  
+                  {/* Demographics details */}
+                  <div className="space-y-3">
+                    <p className="text-[10px] uppercase tracking-wider font-extrabold text-slate-400">Walk-In Customer Profile</p>
+                    <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+                      <div className="sm:col-span-2">
+                        <label className="block text-[10px] font-bold text-slate-500 mb-1">Customer Full Name</label>
+                        <input
+                          type="text"
+                          required
+                          placeholder="e.g. Marie Curie"
+                          value={directPatient}
+                          onChange={(e) => setDirectPatient(e.target.value)}
+                          className="w-full px-3 py-1.5 border border-slate-200 rounded-lg text-xs"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-500 mb-1">Age</label>
+                        <input
+                          type="number"
+                          placeholder="Years"
+                          value={directAge}
+                          onChange={(e) => setDirectAge(e.target.value)}
+                          className="w-full px-3 py-1.5 border border-slate-200 rounded-lg text-xs text-center"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-500 mb-1">Gender</label>
+                        <select
+                          value={directGender}
+                          onChange={(e) => setDirectGender(e.target.value)}
+                          className="w-full px-3 py-1.5 border border-slate-200 rounded-lg text-xs bg-white cursor-pointer"
+                        >
+                          <option value="Male">Male</option>
+                          <option value="Female">Female</option>
+                          <option value="Other">Other</option>
+                        </select>
+                      </div>
+                    </div>
+                  </div>
+
+                  <hr className="border-slate-100" />
+
+                  {/* Add item search component to direct register */}
+                  <div className="space-y-3 relative">
+                    <p className="text-[10px] uppercase tracking-wider font-extrabold text-slate-400">Checkout Bill Composition</p>
+                    
+                    <div className="relative">
+                      <label className="block text-[10px] font-bold text-slate-500 mb-1">Select Inventory Medicine *</label>
+                      <div className="relative">
+                        <span className="absolute left-2.5 top-2.5 text-slate-400"><Icons.Search /></span>
+                        <input
+                          type="text"
+                          placeholder="Search medicine..."
+                          value={walkSearch}
+                          onChange={(e) => {
+                            setWalkSearch(e.target.value);
+                            setWalkName(e.target.value);
+                            setWalkDrop(true);
+                          }}
+                          onFocus={() => setWalkDrop(true)}
+                          className="w-full pl-8 pr-3 py-1.5 border border-slate-200 rounded-lg text-xs font-bold text-slate-800"
+                        />
+                      </div>
+
+                      {walkDrop && directWalkInAutocompleteList.length > 0 && (
+                        <div className="absolute left-0 right-0 max-h-36 overflow-y-auto bg-white border border-slate-250 rounded-xl mt-1 shadow-lg z-50 divide-y divide-slate-100 custom-scrollbar">
+                          {directWalkInAutocompleteList.map(med => (
+                            <button
+                              key={med.id}
+                              type="button"
+                              onClick={() => {
+                                setWalkName(med.name);
+                                setWalkDrop(false);
+                              }}
+                              className="w-full text-left px-3.5 py-1.5 text-xs flex justify-between hover:bg-slate-50 hover-none cursor-pointer border-0"
+                            >
+                              <span className="font-extrabold text-slate-800">{med.name}</span>
+                              <span className="text-[10px] text-slate-550 font-bold">Price: Rs. {med.pricePerUnit}/unit • Stock: {med.stock}</span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="flex gap-2 pt-1.5">
+                      <div className="w-24">
+                        <input
+                          type="number"
+                          min="1"
+                          required
+                          value={walkQuantity}
+                          onChange={(e) => setWalkQuantity(parseInt(e.target.value) || 1)}
+                          className="w-full px-3 py-1.5 border border-slate-200 rounded-lg text-xs font-bold text-center"
+                        />
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={handleAddDirectMed}
+                        className="bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold px-4 py-1.5 rounded-lg flex items-center gap-1 cursor-pointer"
+                      >
+                        <Icons.Plus /> Add Item to Bill
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* OTC Checkout checklists */}
+                  {directMeds.length > 0 && (
+                    <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
+                      <h4 className="text-[10px] font-black uppercase text-indigo-700">Receipt Components</h4>
+                      <div className="divide-y divide-slate-150">
+                        {directMeds.map(item => {
+                          const matched = inventory.find(inv => inv.name.toLowerCase().trim() === item.name.toLowerCase().trim());
+                          return (
+                            <div key={item.id} className="py-2.5 flex items-center justify-between text-xs first:pt-0 last:pb-0">
+                              <div>
+                                <p className="font-extrabold text-slate-805">{item.name}</p>
+                                <p className="text-[10px] text-slate-450 font-mono">Qty: {item.quantity} {getFormattedUnit(matched?.unit, item.quantity).toLowerCase()} • Unit price: Rs. {item.pricePerUnit.toFixed(2)} / {getFormattedUnit(matched?.unit, 1).toLowerCase()}</p>
+                              </div>
+                              <div className="flex items-center gap-3">
+                                <span className="font-black text-slate-900 font-mono">Rs. {(item.pricePerUnit * item.quantity).toFixed(2)}</span>
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveDirectMed(item.id)}
+                                  className="p-1 text-rose-600 hover:bg-rose-50 border-0 bg-transparent rounded cursor-pointer"
+                                >
+                                  &times;
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="border-t border-slate-100 pt-4 flex justify-between items-center">
+                    <div>
+                      <p className="text-[10px] uppercase font-bold text-slate-400">Grand aggregate total</p>
+                      <h3 className="text-md font-black text-slate-900 font-mono mt-0.5">
+                        Rs. {directMeds.reduce((acc, m) => acc + (m.pricePerUnit * m.quantity), 0).toFixed(2)}
+                      </h3>
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={directMeds.length === 0}
+                      className="bg-rose-600 hover:bg-rose-700 text-white font-black text-xs px-6 py-2.5 rounded-xl cursor-pointer disabled:opacity-50 transition-colors shadow-sm"
+                    >
+                      Process Checkout Bill & Print Receipt
+                    </button>
+                  </div>
+
+                </form>
+              </div>
+            )}
+
+            {/* INVENTORY FILE MANAGEMENTS */}
+            {activeTab === 'inventory' && (
+              <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
+                <div className="flex flex-col sm:flex-row justify-between sm:items-center border-b border-slate-100 pb-3 gap-3">
+                  <div>
+                    <h3 className="text-sm font-black text-slate-850 uppercase">Inventory Stock Directory</h3>
+                    <p className="text-xs text-slate-400 mt-0.5 font-medium">Verify pack units, shelf quantities, price tags and rack maps inline directly.</p>
+                  </div>
+                  <button
+                    onClick={() => { setShowAddMedForm(!showAddMedForm); setMedError(''); }}
+                    className="self-start sm:self-center bg-indigo-650 hover:bg-indigo-700 text-white font-black text-xs px-4 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer shadow-sm transition-all"
+                  >
+                    <Icons.Plus /> {showAddMedForm ? 'Hide Form' : 'Add Medication'}
+                  </button>
+                </div>
+
+                {/* Feedback Toast Badges */}
+                {medSuccess && (
+                  <p className="text-xs text-emerald-700 bg-emerald-50 py-2 px-3 rounded-lg border border-emerald-100 font-bold">{medSuccess}</p>
+                )}
+                {medError && (
+                  <p className="text-xs text-rose-700 bg-rose-50 py-2 px-3 rounded-lg border border-rose-100 font-bold">{medError}</p>
+                )}
+
+                {/* Add Medication Slider Form */}
+                {showAddMedForm && (
+                  <form onSubmit={handleAddInventoryItem} className="bg-slate-50/85 rounded-xl p-4 border border-indigo-100/70 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-xs animate-fadeIn">
+                    <div className="sm:col-span-2">
+                      <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Generic Name *</label>
+                      <input
+                        type="text"
+                        required
+                        value={newMedName}
+                        onChange={(e) => setNewMedName(e.target.value)}
+                        placeholder="e.g. Paracetamol 500mg"
+                        className="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-slate-800 bg-white font-semibold outline-none focus:border-indigo-400 focus:ring-1 focus:ring-indigo-250"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Category</label>
+                      <select
+                        value={newMedCategory}
+                        onChange={(e) => setNewMedCategory(e.target.value)}
+                        className="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-slate-805 bg-white font-semibold outline-none focus:border-indigo-400 cursor-pointer"
+                      >
+                        <option value="Analgesic">Analgesic</option>
+                        <option value="Antibiotic">Antibiotic</option>
+                        <option value="NSAID">NSAID</option>
+                        <option value="Antacid">Antacid</option>
+                        <option value="Antihistamine">Antihistamine</option>
+                        <option value="Antidiabetic">Antidiabetic</option>
+                        <option value="Bronchodilator">Bronchodilator</option>
+                        <option value="Antifungal">Antifungal</option>
+                        <option value="Antispasmodic">Antispasmodic</option>
+                        <option value="Cardiovascular">Cardiovascular</option>
+                        <option value="Vitamins">Vitamins</option>
+                        <option value="General">General / Others</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Pack Unit</label>
+                      <input
+                        type="text"
+                        value={newMedUnit}
+                        onChange={(e) => setNewMedUnit(e.target.value)}
+                        placeholder="e.g. Tablets"
+                        className="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-slate-800 bg-white font-semibold outline-none focus:border-indigo-400"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Initial Stock</label>
+                      <input
+                        type="number"
+                        min="0"
+                        value={newMedStock}
+                        onChange={(e) => setNewMedStock(e.target.value)}
+                        className="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-slate-800 bg-white font-semibold outline-none focus:border-indigo-400 font-mono"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Low Alert Level</label>
+                      <input
+                        type="number"
+                        min="1"
+                        value={newMedAlert}
+                        onChange={(e) => setNewMedAlert(e.target.value)}
+                        className="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-slate-800 bg-white font-semibold outline-none focus:border-indigo-400 font-mono"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Price per Unit (Rs.)</label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        value={newMedPrice}
+                        onChange={(e) => setNewMedPrice(e.target.value)}
+                        className="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-slate-800 bg-white font-semibold outline-none focus:border-indigo-400 font-mono"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Rack Slot Location</label>
+                      <input
+                        type="text"
+                        value={newMedRack}
+                        onChange={(e) => setNewMedRack(e.target.value)}
+                        placeholder="e.g. B-04"
+                        className="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-slate-800 bg-white font-semibold outline-none focus:border-indigo-400 uppercase font-mono"
+                      />
+                    </div>
+
+                    <div className="sm:col-span-2 md:col-span-4 flex justify-end gap-2 pt-2 border-t border-slate-200/50">
+                      <button
+                        type="button"
+                        onClick={() => { setShowAddMedForm(false); setMedError(''); }}
+                        className="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold rounded-lg cursor-pointer transition-colors"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="submit"
+                        className="px-5 py-2 bg-indigo-650 hover:bg-indigo-700 text-white font-black rounded-lg cursor-pointer shadow-sm hover:shadow transition-all flex items-center gap-1.5"
+                      >
+                        <Icons.CheckCircle /> Catalog Item
+                      </button>
+                    </div>
+                  </form>
+                )}
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs bg-white min-w-[700px]">
+                    <thead>
+                      <tr className="bg-slate-50 border-b border-slate-200 text-slate-550 font-bold">
+                        <th className="p-3 w-1/4">Generic Medication Name</th>
+                        <th className="p-3">Category</th>
+                        <th className="p-3">Unit</th>
+                        <th className="p-3 text-center">Shelf Stock</th>
+                        <th className="p-3 text-center text-[10px]">Alert Limit</th>
+                        <th className="p-3 text-right">Price per item</th>
+                        <th className="p-3 text-center">Rack Shelf</th>
+                        <th className="p-3 text-center">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 font-semibold text-slate-700">
+                      {inventory.map(med => (
+                        <tr key={med.id} className="hover:bg-slate-50/30 transition-colors">
+                          <td className="p-3">
+                            <input
+                              type="text"
+                              value={med.name}
+                              onChange={(e) => handleModifyInventoryField(med.id, 'name', e.target.value)}
+                              className="w-full bg-transparent hover:bg-slate-100 focus:bg-white focus:ring-1 focus:ring-indigo-300 font-extrabold text-slate-900 outline-none px-2 py-1 rounded transition-all"
+                            />
+                          </td>
+                          <td className="p-3">
+                            <input
+                              type="text"
+                              value={med.category}
+                              onChange={(e) => handleModifyInventoryField(med.id, 'category', e.target.value)}
+                              className="w-24 bg-transparent hover:bg-slate-100 focus:bg-white focus:ring-1 focus:ring-indigo-300 text-xs font-bold outline-none px-1.5 py-1 rounded transition-all text-slate-600"
+                            />
+                          </td>
+                          <td className="p-3">
+                            <input
+                              type="text"
+                              value={med.unit || 'Tablets'}
+                              onChange={(e) => handleModifyInventoryField(med.id, 'unit', e.target.value)}
+                              className="w-20 bg-transparent hover:bg-slate-100 focus:bg-white focus:ring-1 focus:ring-indigo-300 text-xs font-bold outline-none px-1.5 py-1 rounded transition-all text-slate-500"
+                            />
+                          </td>
+                          <td className="p-3 text-center">
+                            <div className="flex items-center justify-center gap-1.5">
+                              <button
+                                onClick={() => handleQuickStockAdjustment(med.id, -10)}
+                                className="p-1 px-1.5 bg-slate-100 hover:bg-slate-200 rounded text-[10px] font-bold transition-colors"
+                                title="Adjust -10"
+                              >
+                                -10
+                              </button>
+                              <input
+                                type="number"
+                                min="0"
+                                value={med.stock}
+                                onChange={(e) => handleModifyInventoryField(med.id, 'stock', parseInt(e.target.value) || 0)}
+                                className={`w-14 text-center font-bold font-mono bg-transparent hover:bg-slate-100 focus:bg-white focus:ring-1 focus:ring-indigo-300 rounded px-1 py-0.5 outline-none ${med.stock <= (med.lowStockAlert || 20) ? 'text-rose-600 font-black' : 'text-slate-800'}`}
+                              />
+                              <button
+                                onClick={() => handleQuickStockAdjustment(med.id, 10)}
+                                className="p-1 px-1.5 bg-slate-100 hover:bg-slate-200 rounded text-[10px] font-bold transition-colors"
+                                title="Adjust +10"
+                              >
+                                +10
+                              </button>
+                            </div>
+                          </td>
+                          <td className="p-3 text-center">
+                            <input
+                              type="number"
+                              min="1"
+                              value={med.lowStockAlert || 10}
+                              onChange={(e) => handleModifyInventoryField(med.id, 'lowStockAlert', parseInt(e.target.value) || 0)}
+                              className="w-12 text-center font-bold font-mono bg-transparent hover:bg-slate-100 focus:bg-white focus:ring-1 focus:ring-indigo-300 rounded px-1 py-0.5 outline-none text-slate-500"
+                            />
+                          </td>
+
+                          <td className="p-3 text-right font-mono">
+                            <div className="flex items-center justify-end">
+                              <span className="text-slate-400 text-[10px] mr-1">Rs.</span>
+                              <input
+                                type="number"
+                                step="0.1"
+                                value={med.pricePerUnit}
+                                onChange={(e) => handleModifyInventoryField(med.id, 'pricePerUnit', parseFloat(e.target.value) || 0)}
+                                className="bg-transparent hover:bg-slate-100 focus:bg-white focus:ring-1 focus:ring-indigo-300 w-16 text-right font-bold outline-none px-1 py-0.5 rounded"
+                              />
+                            </div>
+                          </td>
+
+                          <td className="p-3 text-center">
+                            <input
+                              type="text"
+                              value={med.rackLocation || ''}
+                              onChange={(e) => handleModifyInventoryField(med.id, 'rackLocation', e.target.value.toUpperCase())}
+                              className="bg-transparent hover:bg-slate-100 focus:bg-white focus:ring-1 focus:ring-indigo-300 w-16 text-center text-[10px] font-mono outline-none px-1 py-0.5 rounded uppercase"
+                            />
+                          </td>
+
+                          <td className="p-3 text-center">
+                            {confirmDeleteMedId === med.id ? (
+                              <div className="flex items-center justify-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteInventoryItem(med.id)}
+                                  className="px-2 py-0.5 bg-rose-600 text-white rounded text-[9px] font-bold hover:bg-rose-700 transition-colors"
+                                >
+                                  Del
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteMedId(null)}
+                                  className="px-1.5 py-0.5 bg-slate-100 text-slate-600 rounded text-[9px] font-semibold hover:bg-slate-200 border border-slate-200"
+                                >
+                                  X
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteMedId(med.id)}
+                                className="p-1.5 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg cursor-pointer transition-colors"
+                                title="Delete Medication"
+                              >
+                                <Icons.Trash />
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {/* SECURITY CONFIGURATION SYSTEM DATA */}
+            {activeTab === 'settings' && (
+              <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-6">
+                <div>
+                  <h3 className="text-sm font-black text-slate-800 flex items-center gap-1.5">
+                    <Icons.Key /> Security Credentials & Global Brand Name
+                  </h3>
+                  <p className="text-xs text-slate-400 mt-1">Change default PIN passcode locks, clinic descriptor labels or practitioners.</p>
+                </div>
+
+                {settingsSuccess && (
+                  <p className="text-xs text-emerald-750 font-bold bg-emerald-50 py-1.5 px-3 rounded border border-emerald-100">{settingsSuccess}</p>
+                )}
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-2xl">
+                  
+                  <div className="space-y-4">
+                    <p className="text-[10px] uppercase font-black text-slate-400">Adjust Register authentication</p>
+                    
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-500 uppercase">Interactive Security App Lock PIN</label>
+                      <input
+                        type="password"
+                        value={newPin}
+                        onChange={(e) => setNewPin(e.target.value)}
+                        className="w-full mt-1 px-3 py-1.5 bg-slate-50 rounded-lg border border-slate-200 font-mono text-center tracking-widest text-xs"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-4">
+                    <p className="text-[10px] uppercase font-black text-slate-400">Clinic branding</p>
+                    
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-500 uppercase">Hospital Brand Name Preset</label>
+                      <input
+                        type="text"
+                        value={setupClinic}
+                        onChange={(e) => setSetupClinic(e.target.value)}
+                        className="w-full mt-1 px-3 py-1.5 bg-slate-50 rounded-lg border border-slate-200 text-xs font-semibold"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-500 uppercase">Doctor Name Preset</label>
+                      <input
+                        type="text"
+                        value={setupDoc}
+                        onChange={(e) => setSetupDoc(e.target.value)}
+                        className="w-full mt-1 px-3 py-1.5 bg-slate-50 rounded-lg border border-slate-200 text-xs font-semibold"
+                      />
+                    </div>
+                  </div>
+
+                </div>
+
+                <div className="pt-4 border-t border-slate-100">
+                  <button
+                    onClick={handleSaveSettings}
+                    className="px-6 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs rounded-lg cursor-pointer transition-colors"
+                  >
+                    Save System Config
+                  </button>
+                </div>
+
+                {/* DATA MANAGEMENT PANEL */}
+                <div className="pt-6 mt-6 border-t border-slate-200/80 space-y-4">
+                  <div>
+                    <h3 className="text-sm font-black text-slate-800 flex items-center gap-1.5">
+                      <svg className="w-4.5 h-4.5 text-slate-700" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                        <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
+                        <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path>
+                        <path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"></path>
+                      </svg>
+                      Vault Data Management, Backups & Reset
+                    </h3>
+                    <p className="text-xs text-slate-400 mt-1">Export, Import, or Factory Reset your medical prescriptions list and store inventory data sheets.</p>
+                  </div>
+
+                  {settingsError && (
+                    <p className="text-xs text-rose-750 font-bold bg-rose-50 py-1.5 px-3 rounded border border-rose-100 animate-fade-in">{settingsError}</p>
+                  )}
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {/* Backup section */}
+                    <div className="p-4 bg-slate-50 rounded-xl border border-slate-200/60 space-y-3">
+                      <p className="text-[10px] uppercase font-black text-slate-500 tracking-wider">Manual Data Backups</p>
+                      <p className="text-[11px] text-slate-450 leading-relaxed">
+                        Securely backup your entire software configurations, medical inventory catalogs, and active prescription records into a secure offline JSON file.
+                      </p>
+                      
+                      <div className="flex flex-wrap gap-2.5 pt-1">
+                        <button
+                          type="button"
+                          onClick={handleExportBackup}
+                          className="px-3 py-1.5 bg-slate-700 hover:bg-slate-800 text-white font-bold text-xs rounded-lg shadow-sm flex items-center gap-1.5 transition-colors cursor-pointer"
+                        >
+                          <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
+                            <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/>
+                          </svg>
+                          Download Backup
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => fileInputRef.current?.click()}
+                          className="px-3 py-1.5 bg-white hover:bg-slate-100 text-slate-700 border border-slate-250 font-bold text-xs rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer"
+                        >
+                          <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
+                            <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12"/>
+                          </svg>
+                          Upload/Import Backup
+                        </button>
+                        
+                        <input
+                          type="file"
+                          ref={fileInputRef}
+                          onChange={handleImportBackup}
+                          accept=".json"
+                          className="hidden"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Reset section */}
+                    <div className="p-4 bg-rose-50/20 rounded-xl border border-rose-100/60 space-y-3">
+                      <p className="text-[10px] uppercase font-black text-rose-500 tracking-wider">System Factory Reset</p>
+                      <p className="text-[11px] text-slate-450 leading-relaxed">
+                        Permanently restore your secure pharmacy vault register system, stock sheets, and password counters to factory defaults.
+                      </p>
+
+                      {!showResetConfirm ? (
+                        <div className="pt-1">
+                          <button
+                            type="button"
+                            onClick={() => setShowResetConfirm(true)}
+                            className="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 font-extrabold text-xs rounded-lg flex items-center gap-1.5 transition-all cursor-pointer"
+                          >
+                            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
+                              <path d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                            </svg>
+                            Restore Data Defaults
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="bg-white border border-rose-200 rounded-lg p-2.5 space-y-2 animate-pulse">
+                          <p className="text-[10px] text-rose-700 font-bold leading-tight">
+                            ⚠️ This action cannot be undone. Restores INITIAL_INVENTORY, default system passwords ("rxstore"), and presets.
+                          </p>
+                          <div className="flex gap-2">
+                            <button
+                              type="button"
+                              onClick={handlePerformReset}
+                              className="px-2.5 py-1 text-[10px] bg-rose-600 hover:bg-rose-700 text-white font-black rounded-md transition-colors cursor-pointer"
+                            >
+                              Yes, Reset Now
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setShowResetConfirm(false)}
+                              className="px-2.5 py-1 text-[10px] bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-md transition-colors cursor-pointer"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+              </div>
+            )}
+
+          </div>
+
+          {/* PRINTABLE BILL THERMAL INVOICE MODAL OVERLAY */}
+          {printingRx && (
+            <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4 overflow-y-auto">
+              <div className="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl relative space-y-4">
+                
+                {/* Print Target Division */}
+                <div id="print-area-target" className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-4 font-mono select-text text-[11px] text-slate-800">
+                  
+                  <div className="text-center border-b border-dashed border-slate-400 pb-3">
+                    <h3 className="text-sm font-black uppercase text-slate-900">{printingRx.clinicName || settings.clinicName}</h3>
+                    <p className="text-[9px] text-slate-500 mt-1">Wireless Prescription Checkout Bill</p>
+                    {printingRx.doctorName && (
+                      <p className="text-[9px] text-indigo-650 font-bold mt-1">Doc: {printingRx.doctorName}</p>
+                    )}
+                  </div>
+
+                  <div className="space-y-1 text-[10px] border-b border-dashed border-slate-300 pb-2">
+                    <p className="flex justify-between"><span>Ticket Ref:</span> <span className="font-extrabold text-slate-900">#{printingRx.token}</span></p>
+                    <p className="flex justify-between"><span>Customer Name:</span> <span className="font-extrabold">{printingRx.patientName}</span></p>
+                    <p className="flex justify-between"><span>Age / Sex:</span> <span>{printingRx.patientAge} yrs / {printingRx.patientGender}</span></p>
+                    {printingRx.patientPhone && (
+                      <p className="flex justify-between"><span>Phone NO:</span> <span>{printingRx.patientPhone}</span></p>
+                    )}
+                    <p className="flex justify-between"><span>Dispensed At:</span> <span>{new Date(printingRx.dispensedAt || printingRx.createdAt).toLocaleDateString()}</span></p>
+                  </div>
+
+                  {/* Medicines breakdown */}
+                  <div className="space-y-2">
+                    <p className="text-[9px] uppercase tracking-wider font-extrabold text-slate-400">Billable Compounds</p>
+                    <div className="divide-y divide-dashed divide-slate-300">
+                      {printingRx.items.map((item, id) => {
+                        const matched = inventory.find(inv => inv.name.toLowerCase().trim() === item.name.toLowerCase().trim());
+                        const unitPrice = matched ? matched.pricePerUnit : 5;
+                        const lineTotal = unitPrice * item.quantity;
+
+                        return (
+                          <div key={id} className="py-2 flex justify-between text-[10px]">
+                            <div className="max-w-[160px]">
+                              <p className="font-extrabold text-slate-900">{item.name}</p>
+                              <p className="text-[9px] text-slate-505 italic mt-0.5">{item.dosage} • {item.frequency}</p>
+                            </div>
+                            <div className="text-right">
+                              <p>{item.quantity} {getFormattedUnit(matched?.unit, item.quantity).toLowerCase()}</p>
+                              <p className="font-bold text-slate-950">Rs. {lineTotal.toFixed(2)}</p>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Aggregate Cash Payable total */}
+                  <div className="bg-slate-900 text-white p-3 rounded-lg flex justify-between items-center text-xs mt-3">
+                    <span className="font-black">Gross Cash Price:</span>
+                    <span className="font-mono font-black text-sm">Rs. {printingRx.totalCost?.toFixed(2)}</span>
+                  </div>
+
+                  <div className="text-center font-bold text-slate-400 text-[8px] pt-2">
+                    <p>Computerized Thermal Invoice.</p>
+                    <p>Powered by RxBridge Standalone Terminal.</p>
+                  </div>
+
+                </div>
+
+                {/* Print triggers control elements */}
+                <div className="flex gap-2.5 pt-2 no-print">
+                  <button
+                    onClick={() => {
+                      window.print();
+                    }}
+                    className="flex-1 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black rounded-lg cursor-pointer flex items-center justify-center gap-1"
+                  >
+                    <Icons.Printer /> Print Paper Slip
+                  </button>
+
+                  <button
+                    onClick={() => setPrintingRx(null)}
+                    className="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold rounded-lg cursor-pointer"
+                  >
+                    Finish Checkout
+                  </button>
+                </div>
+
+              </div>
+            </div>
+          )}
+
+        </div>
+      );
+    }
+
+    // Mount core React app sandbox inside targeted root div
+    const container = document.getElementById('react-standalone-root');
+    const root = ReactDOM.createRoot(container);
+    root.render(<App />);
+  </script>
+
+</body>
+</html>
